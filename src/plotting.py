@@ -483,6 +483,2053 @@ def plot_jitter_ms_vs_external(
 
     return ax, plot_data_df, summary_df
 
+def plot_jitter_ms_vs_external_v2(ap_dict, score_cols, col_label_dict=None, colors=None, ref_key='MS', show_ref=True, match_alleles='both', *, figsize=(10, 5), dpi=150, default_font='Nimbus Sans', jitter=0.2, point_size=40, point_alpha=1.0, point_edge_color='none', point_edge_width=0, point_marker='o', ref_marker='_', ref_marker_size=40, ref_line_width=2.0, t_cap_width=0.02, t_line_width=1.0, t_cap_line_width=None, show_mean=True, mean_above_points=False, mean_color='black', mean_width=1.2, mean_style='--', mean_length_pad=0.05, title=None, title_fontsize=14, title_bold=False, xlabel=None, ylabel=None, xlabel_fontsize=12, ylabel_fontsize=12, xlabel_pad=4.0, ylabel_pad=4.0, xtick_labelsize=10, ytick_labelsize=10, xtick_rotation=0, xtick_ha='center', despine=True, spine_width=None, tick_length=None, tick_width=None, tick_direction='out', ylim=None, grid_alpha=0.0, hide_legend=False, legend_fontsize=8, legend_loc='upper center', legend_bbox=(0.5, -0.15), legend_ncol=4, legend_frameon=False, square_aspect=False, save_path=None, show=True):
+    """
+    Jitter plot of per-dataset mAP from precomputed allele x score AP matrices.
+
+    ap_dict : dict[str, pd.DataFrame]
+        Dataset name -> AP dataframe (alleles on the index, score columns on
+        the columns). mAP is the mean over alleles for each score column.
+
+    show_ref : bool
+        True  -> draw the matched reference (MS) marker and connecting line.
+        False -> draw only the external-dataset dots. ref_key is still
+                 excluded from the x-axis if present in ap_dict.
+
+    match_alleles : {'both', 'ref', 'none'}
+        Only used when show_ref=True.
+        'both' -> restrict both MS and the external set to their shared
+                  alleles before averaging (closest to the v1 behaviour).
+        'ref'  -> restrict only MS to the external set's alleles.
+        'none' -> no matching; each uses all of its own alleles.
+
+    Returns
+    -------
+    ax, plot_data_df, summary_df
+    """
+    matplotlib.rcParams['font.family'] = 'sans-serif'
+    matplotlib.rcParams['font.sans-serif'] = ['Nimbus Sans', 'Nimbus Sans L', 'Arial', 'Helvetica']
+    matplotlib.rcParams['pdf.fonttype'] = 42
+
+    if match_alleles not in ('both', 'ref', 'none'):
+        raise ValueError("match_alleles must be 'both', 'ref', or 'none'.")
+    if show_ref and ref_key not in ap_dict:
+        raise ValueError(f"show_ref=True but ref_key {ref_key!r} is not in ap_dict.")
+
+    if col_label_dict is None:
+        col_label_dict = {c: c for c in score_cols}
+
+    default_color_cycle = [mcolors.to_hex(c) for c in plt.cm.tab10.colors]
+    if colors is not None:
+        score_col_colors = {c: colors[i % len(colors)] for i, c in enumerate(score_cols)}
+    else:
+        score_col_colors = {c: default_color_cycle[i % len(default_color_cycle)] for i, c in enumerate(score_cols)}
+
+    _t_cap_line_width = t_cap_line_width if t_cap_line_width is not None else t_line_width
+
+    def _clean(ap):
+        ap = ap.copy()
+        ap.index = ap.index.astype(str)
+        if not ap.index.is_unique:
+            ap = ap.groupby(level=0).mean(numeric_only=True)
+        return ap.reindex(columns=score_cols).apply(pd.to_numeric, errors='coerce')
+
+    cleaned = {k: _clean(v) for k, v in ap_dict.items()}
+    ref_ap_full = cleaned.get(ref_key) if show_ref else None
+    external_keys = [k for k in ap_dict.keys() if k != ref_key]
+
+    plot_data_records = []
+    summary_records = []
+    ext_mean_aps = {}
+    ref_mean_aps = {}
+
+    for ext_key in external_keys:
+        ext_ap = cleaned[ext_key]
+        ref_ap = None
+        if show_ref:
+            shared = ext_ap.index.intersection(ref_ap_full.index)
+            if match_alleles == 'both':
+                ext_ap, ref_ap = ext_ap.loc[shared], ref_ap_full.loc[shared]
+            elif match_alleles == 'ref':
+                ref_ap = ref_ap_full.loc[shared]
+            else:
+                ref_ap = ref_ap_full
+
+        ext_means = ext_ap.mean(axis=0, skipna=True)
+        ref_means = ref_ap.mean(axis=0, skipna=True) if ref_ap is not None else pd.Series(np.nan, index=score_cols)
+        ext_mean_aps[ext_key] = ext_means
+        ref_mean_aps[ext_key] = ref_means
+
+        summary_records.append({'dataset': ext_key, 'n_alleles_external': len(ext_ap), 'n_alleles_ref': len(ref_ap) if ref_ap is not None else np.nan, 'match_alleles': match_alleles if show_ref else 'n/a'})
+
+        for sc in score_cols:
+            plot_data_records.append({'dataset': ext_key, 'score_col': sc, 'model': col_label_dict.get(sc, sc), 'external_mAP': ext_means.get(sc, np.nan), f'{ref_key}_mAP': ref_means.get(sc, np.nan), 'n_alleles_external_scored': int(ext_ap[sc].notna().sum()), f'n_alleles_{ref_key}_scored': int(ref_ap[sc].notna().sum()) if ref_ap is not None else np.nan})
+
+    plot_data_df = pd.DataFrame(plot_data_records)
+    if not show_ref:
+        plot_data_df = plot_data_df.drop(columns=[f'{ref_key}_mAP', f'n_alleles_{ref_key}_scored'])
+    summary_df = pd.DataFrame(summary_records)
+
+    n_score_cols = len(score_cols)
+    if jitter > 0 and n_score_cols > 1:
+        offsets = np.linspace(-jitter / 2, jitter / 2, n_score_cols)
+    else:
+        offsets = np.zeros(n_score_cols)
+
+    fig, ax = plt.subplots(figsize=figsize, dpi=dpi)
+
+    mean_zorder = 4 if mean_above_points else 2
+    point_zorder = 3
+    legend_cols_seen = set()
+
+    for x_pos, ext_key in enumerate(external_keys):
+        for sc, offset in zip(score_cols, offsets):
+            ext_val = float(ext_mean_aps[ext_key].get(sc, np.nan))
+            ref_val = float(ref_mean_aps[ext_key].get(sc, np.nan))
+            color = score_col_colors[sc]
+            x = x_pos + offset
+
+            if not np.isnan(ext_val):
+                label = None
+                if not hide_legend and sc not in legend_cols_seen:
+                    label = col_label_dict.get(sc, sc)
+                    legend_cols_seen.add(sc)
+
+                ax.scatter(x, ext_val, color=color, s=point_size, alpha=point_alpha, marker=point_marker, edgecolors=point_edge_color if point_edge_color != 'none' else 'none', linewidths=point_edge_width, zorder=point_zorder, label=label)
+
+            if show_ref and not np.isnan(ref_val):
+                if ref_marker == 'T':
+                    ax.plot([x - t_cap_width, x + t_cap_width], [ref_val, ref_val], color=color, linewidth=_t_cap_line_width, solid_capstyle='butt', zorder=point_zorder)
+                    if not np.isnan(ext_val):
+                        ax.plot([x, x], [ext_val, ref_val], color=color, linewidth=t_line_width, solid_capstyle='butt', zorder=point_zorder - 1, alpha=0.5)
+
+                elif ref_marker == 'Tv':
+                    ax.scatter(x, ref_val, color=color, s=point_size, marker='v', linewidths=0, zorder=point_zorder, alpha=point_alpha)
+                    if not np.isnan(ext_val):
+                        ax.plot([x, x], [ext_val, ref_val], color=color, linewidth=t_line_width, solid_capstyle='butt', zorder=point_zorder - 1, alpha=0.5)
+
+                else:
+                    ax.scatter(x, ref_val, color=color, s=ref_marker_size, marker=ref_marker, linewidths=ref_line_width, zorder=point_zorder, alpha=point_alpha)
+
+        if show_mean:
+            col_vals = [float(ext_mean_aps[ext_key].get(sc, np.nan)) for sc in score_cols if not np.isnan(float(ext_mean_aps[ext_key].get(sc, np.nan)))]
+            if col_vals:
+                mean_val = np.mean(col_vals)
+                half_extent = jitter / 2 + mean_length_pad
+                ax.plot([x_pos - half_extent, x_pos + half_extent], [mean_val, mean_val], color=mean_color, linewidth=mean_width, linestyle=mean_style, zorder=mean_zorder)
+
+    ax.set_xticks(range(len(external_keys)))
+    ax.set_xticklabels(external_keys, rotation=xtick_rotation, ha=xtick_ha, fontsize=xtick_labelsize)
+    for lbl in ax.get_xticklabels():
+        lbl.set_fontfamily(default_font)
+
+    ax.tick_params(axis='y', labelsize=ytick_labelsize)
+    for lbl in ax.get_yticklabels():
+        lbl.set_fontfamily(default_font)
+
+    if xlabel is not None:
+        ax.set_xlabel(xlabel, fontsize=xlabel_fontsize, fontfamily=default_font, labelpad=xlabel_pad)
+    if ylabel is not None:
+        ax.set_ylabel(ylabel, fontsize=ylabel_fontsize, fontfamily=default_font, labelpad=ylabel_pad)
+
+    if title is not None:
+        title_weight = 'bold' if title_bold else 'normal'
+        ax.set_title(title, fontsize=title_fontsize, fontfamily=default_font, fontweight=title_weight)
+
+    if despine:
+        ax.spines['top'].set_visible(False)
+        ax.spines['right'].set_visible(False)
+
+    if spine_width is not None:
+        for side in ['left', 'bottom', 'top', 'right']:
+            if ax.spines[side].get_visible():
+                ax.spines[side].set_linewidth(spine_width)
+
+    tick_kw = {'direction': tick_direction}
+    if tick_length is not None:
+        tick_kw['length'] = tick_length
+    if tick_width is not None:
+        tick_kw['width'] = tick_width
+    ax.tick_params(axis='both', which='major', **tick_kw)
+
+    if ylim is not None:
+        ax.set_ylim(ylim)
+
+    if grid_alpha > 0:
+        ax.grid(True, alpha=grid_alpha, linestyle='-', linewidth=0.5, axis='y', zorder=0)
+
+    if square_aspect:
+        ax.set_box_aspect(1)
+
+    if not hide_legend:
+        handles, labels = ax.get_legend_handles_labels()
+        if handles:
+            if show_mean:
+                handles.append(Line2D([0], [0], color=mean_color, linewidth=mean_width, linestyle=mean_style))
+                labels.append('Mean')
+            if show_ref:
+                if ref_marker == 'T':
+                    handles.append(Line2D([0], [0], color='gray', linewidth=_t_cap_line_width))
+                elif ref_marker == 'Tv':
+                    handles.append(Line2D([0], [0], color='gray', marker='v', linewidth=0, markersize=8))
+                else:
+                    handles.append(Line2D([0], [0], color='gray', marker=ref_marker, linewidth=0, markersize=8, markeredgewidth=ref_line_width))
+                labels.append(ref_key)
+            leg = fig.legend(handles, labels, loc=legend_loc, bbox_to_anchor=legend_bbox, ncol=legend_ncol, frameon=legend_frameon, fontsize=legend_fontsize)
+            for text in leg.get_texts():
+                text.set_fontfamily(default_font)
+
+    plt.tight_layout()
+
+    if save_path:
+        fig.savefig(f"{save_path}.pdf", format='pdf', bbox_inches='tight', dpi=300)
+        fig.savefig(f"{save_path}.png", format='png', bbox_inches='tight', dpi=300)
+
+    if show:
+        plt.show()
+
+    return ax, plot_data_df, summary_df
+    
+# def plot_model_performance_bars_or_box_v3(
+#     df,
+#     model_col,
+#     score_col,
+#     model_groups,
+#     x_ticks,
+#     colors=None,
+#     plot_params=None,
+#     ylim=None,
+#     grid_alpha=0.0,
+#     default_font='Nimbus Sans',
+#     bar_width=0.8,
+#     group_spacing=0.3,
+#     bar_spacing=0.0,
+#     bar_outline_color='black',
+#     bar_outline_width=1.0,
+#     mode='bar',
+#     interval_df=None,
+#     interval_low_row='ci_low',
+#     interval_high_row='ci_high',
+#     interval_color='black',
+#     interval_linewidth=0.8,
+#     interval_capsize=0.0,
+#     interval_capthick=None,
+#     interval_alpha=1.0,
+#     interval_zorder=4,
+#     box_flier_marker='o',
+#     box_flier_size=3,
+#     box_flier_color=None,
+#     box_flier_alpha=0.6,
+#     box_median_color='black',
+#     box_median_width=1.5,
+#     box_whisker_style='-',
+#     box_whisker_width=1.0,
+#     box_notch=False,
+#     box_patch_alpha=0.9,
+#     pval_df=None,
+#     pval_comparisons=None,
+#     pval_pairs=None,
+#     pval_base_only=False,
+#     pval_base_col=None,
+#     pval_merge_nonoverlapping=True,
+#     pval_format='stars',
+#     pval_fontsize=5,
+#     pval_linewidth=0.35,
+#     pval_color='black',
+#     pval_bar_offset=0.035,
+#     pval_bar_spacing=0.055,
+#     pval_text_offset=0.004,
+#     pval_star_text_offset=0.001,
+#     pval_ns_text_offset=0.004,
+#     pval_outside_axes=False,
+#     reference_hlines=None,
+#     hline_y=None,
+#     hline_label=None,
+#     hline_color='gray',
+#     hline_width=1.0,
+#     hline_style=':',
+#     hline_text=None,
+#     hline_text_position='above',
+#     hline_text_color=None,
+#     hline_text_fontsize=10,
+#     hline_text_offset=0.01,
+#     hline_text_x_offset=0.05,
+#     hline_in_legend=True,
+#     x_margin=None,
+#     xtick_rotation=0,
+#     edge_margin=None,
+#     legend_mode='separate',
+#     legend_loc='lower center',
+#     legend_bbox=None,
+#     legend_ncol=None,
+#     ax=None,
+#     show=True,
+#     save_path=None,
+# ):
+#     matplotlib.rcParams['font.family'] = 'sans-serif'
+#     matplotlib.rcParams['font.sans-serif'] = ['Nimbus Sans', 'Nimbus Sans L', 'Arial', 'Helvetica']
+#     matplotlib.rcParams['pdf.fonttype'] = 42
+
+#     default_params = {
+#         'title': '',
+#         'title_fontsize': 14,
+#         'title_bold': True,
+#         'title_y': 1.04,
+#         'title_color': 'black',
+#         'title_bbox': None,
+#         'xlabel': '',
+#         'ylabel': '',
+#         'xlabel_fontsize': 12,
+#         'ylabel_fontsize': 12,
+#         'figsize': (10, 6),
+#         'dpi': 100,
+#         'legend_fontsize': 10,
+#         'legend_cols': 1,
+#         'legend_handle_size': 1.0,
+#         'axis_linewidth': 0.8,
+#         'tick_length': 4.0,
+#         'xlabel_pad': 4.0,
+#         'ylabel_pad': 4.0,
+#         'xtick_labelsize': 10,
+#         'ytick_labelsize': 10,
+#     }
+#     if plot_params is not None:
+#         default_params.update(plot_params)
+#     params = default_params
+
+#     if legend_ncol is None:
+#         legend_ncol = params['legend_cols']
+
+#     if reference_hlines is None:
+#         reference_hlines = {}
+
+#     if mode not in {'bar', 'box'}:
+#         raise ValueError("mode must be 'bar' or 'box'.")
+
+#     if interval_df is not None:
+#         if not isinstance(interval_df, pd.DataFrame):
+#             raise TypeError("interval_df must be a pandas DataFrame or None.")
+#         missing_rows = [r for r in (interval_low_row, interval_high_row) if r not in interval_df.index]
+#         if missing_rows:
+#             raise ValueError(
+#                 f"interval_df is missing required interval rows: {missing_rows}. "
+#                 f"Expected index labels {interval_low_row!r} and {interval_high_row!r}."
+#             )
+
+#     if x_ticks is None or len(x_ticks) == 0:
+#         hide_x_ticks = True
+#         n_orig = max(len(model_list) for model_list in model_groups.values())
+#         x_ticks_working = [''] * n_orig
+#     else:
+#         hide_x_ticks = all(str(tick) == '' for tick in x_ticks)
+#         x_ticks_working = x_ticks
+
+#     def _pval_to_stars(p):
+#         if isinstance(p, str):
+#             p_str = p.strip()
+#             if p_str in {'ns', '*', '**', '***', '****'}:
+#                 return p_str
+#             try:
+#                 p = float(p_str)
+#             except ValueError:
+#                 return p_str
+
+#         if pd.isna(p):
+#             return None
+
+#         p = float(p)
+
+#         if p <= 1e-4:
+#             return '****'
+#         elif p <= 1e-3:
+#             return '***'
+#         elif p <= 1e-2:
+#             return '**'
+#         elif p <= 0.05:
+#             return '*'
+#         else:
+#             return 'ns'
+
+#     hline_col_set = set(reference_hlines.keys())
+
+#     hline_entries = []
+#     for col_name, style in reference_hlines.items():
+#         if mode == 'box':
+#             if col_name in df.columns:
+#                 agg = style.get('agg', 'mean')
+#                 if agg == 'median':
+#                     y_val = df[col_name].dropna().median()
+#                 else:
+#                     y_val = df[col_name].dropna().mean()
+#             else:
+#                 continue
+#         else:
+#             row = df[df[model_col] == col_name]
+#             if len(row) > 0:
+#                 y_val = row[score_col].values[0]
+#             else:
+#                 continue
+#         hline_entries.append((y_val, style, col_name))
+
+#     filtered_groups = {}
+#     for label, model_list in model_groups.items():
+#         filtered = []
+#         for col in model_list:
+#             if col in hline_col_set:
+#                 filtered.append(None)
+#             else:
+#                 filtered.append(col)
+#         filtered_groups[label] = filtered
+
+#     n_orig = len(x_ticks_working)
+#     keep_ticks = []
+#     for tick_idx in range(n_orig):
+#         has_any = False
+#         for label, flist in filtered_groups.items():
+#             if tick_idx < len(flist) and flist[tick_idx] is not None:
+#                 has_any = True
+#                 break
+#         if has_any:
+#             keep_ticks.append(tick_idx)
+
+#     x_ticks_final = [x_ticks_working[i] for i in keep_ticks]
+#     final_groups = {}
+#     for label, flist in filtered_groups.items():
+#         final_groups[label] = [flist[i] for i in keep_ticks if i < len(flist)]
+
+#     default_colors = [
+#         '#1f77b4', '#d62728', '#2ca02c', '#ff7f0e', '#9467bd',
+#         '#8c564b', '#e377c2', '#7f7f7f', '#bcbd22', '#17becf',
+#     ]
+#     if colors is None:
+#         colors = {
+#             label: default_colors[i % len(default_colors)]
+#             for i, label in enumerate(model_groups.keys())
+#         }
+
+#     created_own_ax = ax is None
+#     if created_own_ax:
+#         fig, ax = plt.subplots(figsize=params['figsize'], dpi=params['dpi'])
+#     else:
+#         fig = ax.figure
+
+#     n_groups = len(x_ticks_final)
+
+#     bars_per_position = [
+#         sum(
+#             1 for label, model_list in final_groups.items()
+#             if tick_idx < len(model_list) and model_list[tick_idx] is not None
+#         )
+#         for tick_idx in range(n_groups)
+#     ]
+
+#     cluster_widths = [
+#         max(n, 1) * bar_width + max(n - 1, 0) * bar_spacing
+#         for n in bars_per_position
+#     ]
+
+#     group_positions = np.zeros(n_groups)
+#     cursor = 0.0
+#     for i, cw in enumerate(cluster_widths):
+#         group_positions[i] = cursor + cw / 2.0
+#         cursor += cw + group_spacing
+
+#     edge_margin = x_margin if x_margin is not None else group_spacing / 2.0
+#     ax.set_xlim(
+#         group_positions[0] - cluster_widths[0] / 2.0 - edge_margin,
+#         group_positions[-1] + cluster_widths[-1] / 2.0 + edge_margin,
+#     )
+
+#     plotted_positions = {}
+#     plotted_upper_whiskers = {}
+
+#     def _get_interval(col_name, center):
+#         if interval_df is None or col_name not in interval_df.columns:
+#             return None
+
+#         low = pd.to_numeric(pd.Series([interval_df.at[interval_low_row, col_name]]), errors='coerce').iloc[0]
+#         high = pd.to_numeric(pd.Series([interval_df.at[interval_high_row, col_name]]), errors='coerce').iloc[0]
+#         if pd.isna(low) or pd.isna(high):
+#             return None
+
+#         low, high, center = float(low), float(high), float(center)
+#         if low > high:
+#             raise ValueError(
+#                 f"interval_df has low > high for {col_name!r}: {low} > {high}."
+#             )
+#         if center < low or center > high:
+#             raise ValueError(
+#                 f"Bar value for {col_name!r} ({center}) is outside its interval [{low}, {high}]."
+#             )
+#         return low, high
+
+#     def _draw_interval(x_pos, center, col_name):
+#         interval = _get_interval(col_name, center)
+#         if interval is None:
+#             return None
+
+#         low, high = interval
+#         yerr = np.array([[center - low], [high - center]], dtype=float)
+#         ax.errorbar(
+#             x_pos, center, yerr=yerr, fmt='none',
+#             ecolor=interval_color, elinewidth=interval_linewidth,
+#             capsize=interval_capsize, capthick=interval_capthick,
+#             alpha=interval_alpha, zorder=interval_zorder,
+#         )
+#         return low, high
+
+#     def _upper_boxplot_whisker(vals):
+#         vals = np.asarray(vals, dtype=float)
+#         vals = vals[~np.isnan(vals)]
+#         if len(vals) == 0:
+#             return np.nan
+
+#         q1, q3 = np.percentile(vals, [25, 75])
+#         iqr = q3 - q1
+#         upper_limit = q3 + 1.5 * iqr
+#         valid = vals[vals <= upper_limit]
+
+#         if len(valid) == 0:
+#             return np.max(vals)
+
+#         return np.max(valid)
+
+#     for group_idx, (label, model_list) in enumerate(final_groups.items()):
+#         color = colors[label]
+
+#         if mode == 'bar':
+#             scores = []
+#             for col_name in model_list:
+#                 if col_name is None:
+#                     scores.append(None)
+#                     continue
+
+#                 score = df[df[model_col] == col_name][score_col].values
+#                 scores.append(score[0] if len(score) > 0 else 0)
+
+#             first_plotted = True
+#             for tick_idx in range(len(scores)):
+#                 if tick_idx >= n_groups or scores[tick_idx] is None:
+#                     continue
+
+#                 col_name = model_list[tick_idx]
+#                 if col_name is None:
+#                     continue
+
+#                 cw = cluster_widths[tick_idx]
+#                 left_edge = group_positions[tick_idx] - cw / 2.0
+#                 x_pos = left_edge + group_idx * (bar_width + bar_spacing) + bar_width / 2.0
+
+#                 plotted_positions[(tick_idx, col_name)] = x_pos
+
+#                 ax.bar(
+#                     x_pos,
+#                     scores[tick_idx],
+#                     width=bar_width,
+#                     color=color,
+#                     edgecolor=bar_outline_color,
+#                     linewidth=bar_outline_width,
+#                     label=label if first_plotted else "",
+#                     zorder=2,
+#                 )
+
+#                 interval = _draw_interval(x_pos, scores[tick_idx], col_name)
+#                 plotted_upper_whiskers[(tick_idx, col_name)] = (
+#                     interval[1] if interval is not None else scores[tick_idx]
+#                 )
+#                 first_plotted = False
+
+#         elif mode == 'box':
+#             first_plotted = True
+#             for tick_idx, col_name in enumerate(model_list):
+#                 if tick_idx >= n_groups or col_name is None:
+#                     continue
+
+#                 if col_name not in df.columns:
+#                     continue
+
+#                 vals = df[col_name].dropna().values.tolist()
+#                 if not vals:
+#                     continue
+
+#                 cw = cluster_widths[tick_idx]
+#                 left_edge = group_positions[tick_idx] - cw / 2.0
+#                 x_pos = left_edge + group_idx * (bar_width + bar_spacing) + bar_width / 2.0
+
+#                 plotted_positions[(tick_idx, col_name)] = x_pos
+#                 plotted_upper_whiskers[(tick_idx, col_name)] = _upper_boxplot_whisker(vals)
+
+#                 flier_c = box_flier_color if box_flier_color is not None else color
+
+#                 ax.boxplot(
+#                     [vals],
+#                     positions=[x_pos],
+#                     widths=bar_width * 0.9,
+#                     patch_artist=True,
+#                     notch=box_notch,
+#                     manage_ticks=False,
+#                     zorder=2,
+#                     flierprops=dict(
+#                         marker=box_flier_marker,
+#                         markersize=box_flier_size,
+#                         markerfacecolor=flier_c,
+#                         markeredgecolor=flier_c,
+#                         alpha=box_flier_alpha,
+#                     ),
+#                     medianprops=dict(
+#                         color=box_median_color,
+#                         linewidth=box_median_width,
+#                     ),
+#                     whiskerprops=dict(
+#                         color=bar_outline_color,
+#                         linewidth=box_whisker_width,
+#                         linestyle=box_whisker_style,
+#                     ),
+#                     capprops=dict(
+#                         color='none',
+#                         linewidth=0,
+#                     ),
+#                     boxprops=dict(
+#                         facecolor=color,
+#                         edgecolor=bar_outline_color,
+#                         linewidth=bar_outline_width,
+#                         alpha=box_patch_alpha,
+#                     ),
+#                 )
+#                 first_plotted = False
+
+#     if pval_df is not None and mode in ['box', 'bar']:
+#         for tick_idx in range(n_groups):
+#             cols_at_tick = []
+#             for label, model_list in final_groups.items():
+#                 if tick_idx < len(model_list):
+#                     col_name = model_list[tick_idx]
+#                     if col_name is not None and (tick_idx, col_name) in plotted_positions:
+#                         cols_at_tick.append(col_name)
+
+#             if len(cols_at_tick) < 2:
+#                 continue
+
+#             comparison_source = pval_pairs if pval_pairs is not None else pval_comparisons
+
+#             if comparison_source is None:
+#                 if pval_base_only:
+#                     if pval_base_col is None:
+#                         raise ValueError(
+#                             "pval_base_col must be provided when pval_base_only=True."
+#                         )
+#                     if pval_base_col not in cols_at_tick:
+#                         comparisons = []
+#                     else:
+#                         comparisons = [
+#                             (pval_base_col, col)
+#                             for col in cols_at_tick
+#                             if col != pval_base_col
+#                         ]
+#                 else:
+#                     comparisons = [
+#                         (cols_at_tick[i], cols_at_tick[j])
+#                         for i in range(len(cols_at_tick) - 1)
+#                         for j in range(i + 1, len(cols_at_tick))
+#                     ]
+#             else:
+#                 comparisons = comparison_source
+
+#             upper_vals = [
+#                 plotted_upper_whiskers[(tick_idx, col)]
+#                 for col in cols_at_tick
+#                 if (tick_idx, col) in plotted_upper_whiskers
+#             ]
+
+#             if len(upper_vals) == 0:
+#                 continue
+
+#             if pval_outside_axes:
+#                 base_y = 1.0 + pval_bar_offset
+#                 pval_transform = ax.get_xaxis_transform()
+#             else:
+#                 base_y = np.nanmax(upper_vals) + pval_bar_offset
+#                 pval_transform = None
+
+#             pval_levels = []
+#             hierarchical_counter = 0
+
+#             def _intervals_overlap(interval_a, interval_b, eps=1e-12):
+#                 a1, a2 = interval_a
+#                 b1, b2 = interval_b
+#                 return max(a1, b1) < min(a2, b2) - eps
+
+#             for col_a, col_b in comparisons:
+#                 if (tick_idx, col_a) not in plotted_positions:
+#                     continue
+#                 if (tick_idx, col_b) not in plotted_positions:
+#                     continue
+
+#                 x_a = plotted_positions[(tick_idx, col_a)]
+#                 x_b = plotted_positions[(tick_idx, col_b)]
+
+#                 if x_a <= x_b:
+#                     x1, x2 = x_a, x_b
+#                 else:
+#                     x1, x2 = x_b, x_a
+
+#                 pval_value = None
+
+#                 if col_a in pval_df.index and col_b in pval_df.columns:
+#                     pval_value = pval_df.loc[col_a, col_b]
+#                 elif col_b in pval_df.index and col_a in pval_df.columns:
+#                     pval_value = pval_df.loc[col_b, col_a]
+
+#                 if pval_value is None:
+#                     continue
+#                 if pd.isna(pval_value):
+#                     continue
+
+#                 if pval_format == 'stars':
+#                     pval_text = _pval_to_stars(pval_value)
+#                 else:
+#                     pval_text = str(pval_value)
+
+#                 if pval_text is None:
+#                     continue
+#                 if str(pval_text) == '':
+#                     continue
+
+#                 current_interval = (x1, x2)
+
+#                 if pval_merge_nonoverlapping:
+#                     assigned_level = None
+
+#                     for level_idx, occupied_intervals in enumerate(pval_levels):
+#                         has_overlap = any(
+#                             _intervals_overlap(current_interval, existing_interval)
+#                             for existing_interval in occupied_intervals
+#                         )
+
+#                         if not has_overlap:
+#                             assigned_level = level_idx
+#                             break
+
+#                     if assigned_level is None:
+#                         assigned_level = len(pval_levels)
+#                         pval_levels.append([])
+
+#                     pval_levels[assigned_level].append(current_interval)
+
+#                 else:
+#                     assigned_level = hierarchical_counter
+#                     hierarchical_counter += 1
+
+#                 y = base_y + assigned_level * pval_bar_spacing
+
+#                 if pval_outside_axes:
+#                     ax.plot(
+#                         [x1, x2],
+#                         [y, y],
+#                         transform=pval_transform,
+#                         color=pval_color,
+#                         linewidth=pval_linewidth,
+#                         solid_capstyle='butt',
+#                         clip_on=False,
+#                         zorder=3,
+#                     )
+#                 else:
+#                     ax.plot(
+#                         [x1, x2],
+#                         [y, y],
+#                         color=pval_color,
+#                         linewidth=pval_linewidth,
+#                         solid_capstyle='butt',
+#                         zorder=3,
+#                     )
+
+#                 if str(pval_text).lower() == 'ns':
+#                     text_offset = pval_ns_text_offset
+#                 elif set(str(pval_text)) <= {'*'}:
+#                     text_offset = pval_star_text_offset
+#                 else:
+#                     text_offset = pval_text_offset
+
+#                 if pval_outside_axes:
+#                     ax.text(
+#                         (x1 + x2) / 2.0,
+#                         y + text_offset,
+#                         str(pval_text),
+#                         transform=pval_transform,
+#                         ha='center',
+#                         va='bottom',
+#                         fontsize=pval_fontsize,
+#                         fontfamily=default_font,
+#                         color=pval_color,
+#                         clip_on=False,
+#                         zorder=4,
+#                     )
+#                 else:
+#                     ax.text(
+#                         (x1 + x2) / 2.0,
+#                         y + text_offset,
+#                         str(pval_text),
+#                         ha='center',
+#                         va='bottom',
+#                         fontsize=pval_fontsize,
+#                         fontfamily=default_font,
+#                         color=pval_color,
+#                         zorder=4,
+#                     )
+
+#     for y_val, style, col_name in hline_entries:
+#         ax.axhline(
+#             y=y_val,
+#             color=style.get('color', 'gray'),
+#             linestyle=style.get('linestyle', '--'),
+#             linewidth=style.get('linewidth', 1.5),
+#             alpha=style.get('alpha', 1.0),
+#             label=style.get('label', col_name),
+#             zorder=1,
+#         )
+
+#     if hline_y is not None:
+#         line_label = hline_label if hline_in_legend else None
+
+#         ax.axhline(
+#             y=hline_y,
+#             color=hline_color,
+#             linestyle=hline_style,
+#             linewidth=hline_width,
+#             label=line_label,
+#             zorder=1,
+#         )
+
+#         if hline_text is not None:
+#             text_color = hline_text_color if hline_text_color is not None else hline_color
+#             x_range = group_positions[-1] - group_positions[0] if len(group_positions) > 1 else 1
+#             text_x = group_positions[0] + (x_range * hline_text_x_offset)
+
+#             if hline_text_position == 'above':
+#                 text_y = hline_y + hline_text_offset
+#                 va = 'bottom'
+#             else:
+#                 text_y = hline_y - hline_text_offset
+#                 va = 'top'
+
+#             ax.text(
+#                 text_x,
+#                 text_y,
+#                 hline_text,
+#                 color=text_color,
+#                 fontsize=hline_text_fontsize,
+#                 fontfamily=default_font,
+#                 va=va,
+#                 ha='left',
+#                 zorder=3,
+#             )
+
+#     if hide_x_ticks:
+#         ax.set_xticks([])
+#     else:
+#         ax.set_xticks(group_positions)
+
+#     ax.set_xlabel(
+#         params['xlabel'],
+#         fontsize=params['xlabel_fontsize'],
+#         fontfamily=default_font,
+#         labelpad=params['xlabel_pad'],
+#     )
+#     ax.set_ylabel(
+#         params['ylabel'],
+#         fontsize=params['ylabel_fontsize'],
+#         fontfamily=default_font,
+#         labelpad=params['ylabel_pad'],
+#     )
+
+#     ax.spines['top'].set_visible(False)
+#     ax.spines['right'].set_visible(False)
+#     ax.spines['left'].set_linewidth(params['axis_linewidth'])
+#     ax.spines['bottom'].set_linewidth(params['axis_linewidth'])
+
+#     ax.tick_params(
+#         axis='both',
+#         which='major',
+#         length=params['tick_length'],
+#         width=params['axis_linewidth'],
+#         direction='out',
+#         pad=params['tick_length'] + 2,
+#     )
+#     ax.tick_params(axis='x', labelsize=params['xtick_labelsize'])
+#     ax.tick_params(axis='y', labelsize=params['ytick_labelsize'])
+
+#     if not hide_x_ticks:
+#         ax.set_xticklabels(x_ticks_final, rotation=xtick_rotation, ha='center')
+
+#     if ylim is not None:
+#         ax.set_ylim(ylim)
+
+#     if grid_alpha > 0:
+#         ax.grid(
+#             True,
+#             alpha=grid_alpha,
+#             linestyle='-',
+#             linewidth=0.5,
+#             axis='y',
+#             zorder=0,
+#         )
+
+#     for lbl in ax.get_xticklabels() + ax.get_yticklabels():
+#         lbl.set_fontfamily(default_font)
+
+#     handles = []
+#     labels_list = []
+
+#     for lbl_key in model_groups.keys():
+#         c = colors[lbl_key]
+#         handles.append(
+#             mpatches.Patch(
+#                 facecolor=c,
+#                 edgecolor=bar_outline_color,
+#                 linewidth=bar_outline_width,
+#             )
+#         )
+#         labels_list.append(lbl_key)
+
+#     for y_val, style, col_name in hline_entries:
+#         handles.append(
+#             Line2D(
+#                 [0],
+#                 [0],
+#                 color=style.get('color', 'gray'),
+#                 linestyle=style.get('linestyle', '--'),
+#                 linewidth=style.get('linewidth', 1.5) * params['legend_handle_size'],
+#                 alpha=style.get('alpha', 1.0),
+#             )
+#         )
+#         labels_list.append(style.get('label', col_name))
+
+#     if hline_y is not None and hline_label is not None and hline_in_legend:
+#         handles.append(
+#             Line2D(
+#                 [0],
+#                 [0],
+#                 color=hline_color,
+#                 linestyle=hline_style,
+#                 linewidth=hline_width * params['legend_handle_size'],
+#             )
+#         )
+#         labels_list.append(hline_label)
+
+#     if legend_mode == 'integrated':
+#         bbox = legend_bbox if legend_bbox is not None else (0.5, -0.08)
+#         legend = fig.legend(
+#             handles,
+#             labels_list,
+#             loc=legend_loc,
+#             bbox_to_anchor=bbox,
+#             ncol=legend_ncol,
+#             frameon=False,
+#             fontsize=params['legend_fontsize'],
+#         )
+#         for text in legend.get_texts():
+#             text.set_fontfamily(default_font)
+
+#     if created_own_ax:
+#         plt.tight_layout()
+
+#     if params.get('title', '') not in ['', None]:
+#         title_weight = 'bold' if params['title_bold'] else 'normal'
+
+#         ax.text(
+#             0.5,
+#             params.get('title_y', 1.04),
+#             params['title'],
+#             transform=ax.transAxes,
+#             ha='center',
+#             va='center',
+#             fontsize=params['title_fontsize'],
+#             fontfamily=default_font,
+#             fontweight=title_weight,
+#             color=params.get('title_color', 'black'),
+#             bbox=params.get('title_bbox', None),
+#             clip_on=False,
+#             zorder=100,
+#         )
+
+#     if save_path:
+#         suffix = '_plot' if legend_mode == 'separate' else ''
+
+#         fig.savefig(
+#             f"{save_path}{suffix}.pdf",
+#             format='pdf',
+#             bbox_inches='tight',
+#             dpi=300,
+#         )
+#         fig.savefig(
+#             f"{save_path}{suffix}.png",
+#             format='png',
+#             dpi=300,
+#             bbox_inches='tight',
+#         )
+
+#     if show:
+#         plt.show()
+
+#     if legend_mode == 'separate' and created_own_ax:
+#         n_items = len(handles)
+#         fig_legend = plt.figure(
+#             figsize=(
+#                 params['legend_handle_size'] * 2,
+#                 n_items * 0.4 * params['legend_handle_size'],
+#             ),
+#             dpi=params['dpi'],
+#         )
+#         ax_legend = fig_legend.add_subplot(111)
+#         ax_legend.axis('off')
+
+#         legend = ax_legend.legend(
+#             handles,
+#             labels_list,
+#             loc='center',
+#             frameon=False,
+#             fontsize=params['legend_fontsize'],
+#             ncol=legend_ncol,
+#         )
+#         for text in legend.get_texts():
+#             text.set_fontfamily(default_font)
+
+#         plt.tight_layout()
+
+#         if save_path:
+#             fig_legend.savefig(
+#                 f"{save_path}_legend.pdf",
+#                 format='pdf',
+#                 bbox_inches='tight',
+#                 dpi=300,
+#             )
+#             fig_legend.savefig(
+#                 f"{save_path}_legend.png",
+#                 format='png',
+#                 dpi=300,
+#             )
+
+#         if show:
+#             plt.show()
+
+#     return fig, ax
+
+# removed 11.26.26
+# def plot_model_performance_bars_or_box_v3(
+#     df,
+#     model_col,
+#     score_col,
+#     model_groups,
+#     x_ticks,
+#     colors=None,
+#     plot_params=None,
+#     ylim=None,
+#     grid_alpha=0.0,
+#     default_font='Nimbus Sans',
+#     bar_width=0.8,
+#     group_spacing=0.3,
+#     bar_spacing=0.0,
+#     bar_outline_color='black',
+#     bar_outline_width=1.0,
+#     mode='bar',
+#     interval_df=None,
+#     interval_low_row='ci_low',
+#     interval_high_row='ci_high',
+#     interval_color='black',
+#     interval_linewidth=0.8,
+#     interval_capsize=0.0,
+#     interval_capthick=None,
+#     interval_alpha=1.0,
+#     interval_zorder=4,
+#     box_flier_marker='o',
+#     box_flier_size=3,
+#     box_flier_color=None,
+#     box_flier_alpha=0.6,
+#     box_median_color='black',
+#     box_median_width=1.5,
+#     box_whisker_style='-',
+#     box_whisker_width=1.0,
+#     box_notch=False,
+#     box_patch_alpha=0.9,
+#     pval_df=None,
+#     pval_comparisons=None,
+#     pval_pairs=None,
+#     pval_base_only=False,
+#     pval_base_col=None,
+#     pval_merge_nonoverlapping=True,
+#     pval_format='stars',
+#     pval_fontsize=5,
+#     pval_linewidth=0.35,
+#     pval_color='black',
+#     pval_bar_offset=0.035,
+#     pval_bar_spacing=0.055,
+#     pval_text_offset=0.004,
+#     pval_star_text_offset=0.001,
+#     pval_ns_text_offset=0.004,
+#     pval_outside_axes=False,
+#     reference_hlines=None,
+#     hline_y=None,
+#     hline_label=None,
+#     hline_color='gray',
+#     hline_width=1.0,
+#     hline_style=':',
+#     hline_text=None,
+#     hline_text_position='above',
+#     hline_text_color=None,
+#     hline_text_fontsize=10,
+#     hline_text_offset=0.01,
+#     hline_text_x_offset=0.05,
+#     hline_in_legend=True,
+#     x_margin=None,
+#     xtick_rotation=0,
+#     edge_margin=None,
+#     legend_mode='separate',
+#     legend_loc='lower center',
+#     legend_bbox=None,
+#     legend_ncol=None,
+#     ax=None,
+#     show=True,
+#     save_path=None,
+#     # Optional replicate overlay on bar plots
+#     raw_points_df=None,
+#     raw_points_model_col=None,
+#     raw_points_score_col=None,
+#     raw_points_replicate_col='seed',
+#     raw_points_jitter=0.22,
+#     raw_points_size=12,
+#     raw_points_marker='o',
+#     raw_points_facecolor='white',
+#     raw_points_edgecolor='black',
+#     raw_points_edgewidth=0.4,
+#     raw_points_alpha=0.9,
+#     raw_points_zorder=5,
+#     raw_points_seed=0,
+# ):
+#     matplotlib.rcParams['font.family'] = 'sans-serif'
+#     matplotlib.rcParams['font.sans-serif'] = ['Nimbus Sans', 'Nimbus Sans L', 'Arial', 'Helvetica']
+#     matplotlib.rcParams['pdf.fonttype'] = 42
+
+#     default_params = {
+#         'title': '',
+#         'title_fontsize': 14,
+#         'title_bold': True,
+#         'title_y': 1.04,
+#         'title_color': 'black',
+#         'title_bbox': None,
+#         'xlabel': '',
+#         'ylabel': '',
+#         'xlabel_fontsize': 12,
+#         'ylabel_fontsize': 12,
+#         'figsize': (10, 6),
+#         'dpi': 100,
+#         'legend_fontsize': 10,
+#         'legend_cols': 1,
+#         'legend_handle_size': 1.0,
+#         'axis_linewidth': 0.8,
+#         'tick_length': 4.0,
+#         'xlabel_pad': 4.0,
+#         'ylabel_pad': 4.0,
+#         'xtick_labelsize': 10,
+#         'ytick_labelsize': 10,
+#     }
+#     if plot_params is not None:
+#         default_params.update(plot_params)
+#     params = default_params
+
+#     if legend_ncol is None:
+#         legend_ncol = params['legend_cols']
+
+#     if reference_hlines is None:
+#         reference_hlines = {}
+
+#     if mode not in {'bar', 'box'}:
+#         raise ValueError("mode must be 'bar' or 'box'.")
+
+#     if interval_df is not None:
+#         if not isinstance(interval_df, pd.DataFrame):
+#             raise TypeError("interval_df must be a pandas DataFrame or None.")
+#         missing_rows = [r for r in (interval_low_row, interval_high_row) if r not in interval_df.index]
+#         if missing_rows:
+#             raise ValueError(
+#                 f"interval_df is missing required interval rows: {missing_rows}. "
+#                 f"Expected index labels {interval_low_row!r} and {interval_high_row!r}."
+#             )
+
+#     if x_ticks is None or len(x_ticks) == 0:
+#         hide_x_ticks = True
+#         n_orig = max(len(model_list) for model_list in model_groups.values())
+#         x_ticks_working = [''] * n_orig
+#     else:
+#         hide_x_ticks = all(str(tick) == '' for tick in x_ticks)
+#         x_ticks_working = x_ticks
+
+#     def _pval_to_stars(p):
+#         if isinstance(p, str):
+#             p_str = p.strip()
+#             if p_str in {'ns', '*', '**', '***', '****'}:
+#                 return p_str
+#             try:
+#                 p = float(p_str)
+#             except ValueError:
+#                 return p_str
+
+#         if pd.isna(p):
+#             return None
+
+#         p = float(p)
+
+#         if p <= 1e-4:
+#             return '****'
+#         elif p <= 1e-3:
+#             return '***'
+#         elif p <= 1e-2:
+#             return '**'
+#         elif p <= 0.05:
+#             return '*'
+#         else:
+#             return 'ns'
+
+#     hline_col_set = set(reference_hlines.keys())
+
+#     hline_entries = []
+#     for col_name, style in reference_hlines.items():
+#         if mode == 'box':
+#             if col_name in df.columns:
+#                 agg = style.get('agg', 'mean')
+#                 if agg == 'median':
+#                     y_val = df[col_name].dropna().median()
+#                 else:
+#                     y_val = df[col_name].dropna().mean()
+#             else:
+#                 continue
+#         else:
+#             row = df[df[model_col] == col_name]
+#             if len(row) > 0:
+#                 y_val = row[score_col].values[0]
+#             else:
+#                 continue
+#         hline_entries.append((y_val, style, col_name))
+
+#     filtered_groups = {}
+#     for label, model_list in model_groups.items():
+#         filtered = []
+#         for col in model_list:
+#             if col in hline_col_set:
+#                 filtered.append(None)
+#             else:
+#                 filtered.append(col)
+#         filtered_groups[label] = filtered
+
+#     n_orig = len(x_ticks_working)
+#     keep_ticks = []
+#     for tick_idx in range(n_orig):
+#         has_any = False
+#         for label, flist in filtered_groups.items():
+#             if tick_idx < len(flist) and flist[tick_idx] is not None:
+#                 has_any = True
+#                 break
+#         if has_any:
+#             keep_ticks.append(tick_idx)
+
+#     x_ticks_final = [x_ticks_working[i] for i in keep_ticks]
+#     final_groups = {}
+#     for label, flist in filtered_groups.items():
+#         final_groups[label] = [flist[i] for i in keep_ticks if i < len(flist)]
+
+#     default_colors = [
+#         '#1f77b4', '#d62728', '#2ca02c', '#ff7f0e', '#9467bd',
+#         '#8c564b', '#e377c2', '#7f7f7f', '#bcbd22', '#17becf',
+#     ]
+#     if colors is None:
+#         colors = {
+#             label: default_colors[i % len(default_colors)]
+#             for i, label in enumerate(model_groups.keys())
+#         }
+
+#     created_own_ax = ax is None
+#     if created_own_ax:
+#         fig, ax = plt.subplots(figsize=params['figsize'], dpi=params['dpi'])
+#     else:
+#         fig = ax.figure
+
+#     n_groups = len(x_ticks_final)
+
+#     bars_per_position = [
+#         sum(
+#             1 for label, model_list in final_groups.items()
+#             if tick_idx < len(model_list) and model_list[tick_idx] is not None
+#         )
+#         for tick_idx in range(n_groups)
+#     ]
+
+#     cluster_widths = [
+#         max(n, 1) * bar_width + max(n - 1, 0) * bar_spacing
+#         for n in bars_per_position
+#     ]
+
+#     group_positions = np.zeros(n_groups)
+#     cursor = 0.0
+#     for i, cw in enumerate(cluster_widths):
+#         group_positions[i] = cursor + cw / 2.0
+#         cursor += cw + group_spacing
+
+#     edge_margin = x_margin if x_margin is not None else group_spacing / 2.0
+#     ax.set_xlim(
+#         group_positions[0] - cluster_widths[0] / 2.0 - edge_margin,
+#         group_positions[-1] + cluster_widths[-1] / 2.0 + edge_margin,
+#     )
+
+#     plotted_positions = {}
+#     plotted_upper_whiskers = {}
+
+#     def _get_interval(col_name, center):
+#         if interval_df is None or col_name not in interval_df.columns:
+#             return None
+
+#         low = pd.to_numeric(pd.Series([interval_df.at[interval_low_row, col_name]]), errors='coerce').iloc[0]
+#         high = pd.to_numeric(pd.Series([interval_df.at[interval_high_row, col_name]]), errors='coerce').iloc[0]
+#         if pd.isna(low) or pd.isna(high):
+#             return None
+
+#         low, high, center = float(low), float(high), float(center)
+#         if low > high:
+#             raise ValueError(
+#                 f"interval_df has low > high for {col_name!r}: {low} > {high}."
+#             )
+#         if center < low or center > high:
+#             raise ValueError(
+#                 f"Bar value for {col_name!r} ({center}) is outside its interval [{low}, {high}]."
+#             )
+#         return low, high
+
+#     def _draw_interval(x_pos, center, col_name):
+#         interval = _get_interval(col_name, center)
+#         if interval is None:
+#             return None
+
+#         low, high = interval
+#         yerr = np.array([[center - low], [high - center]], dtype=float)
+#         ax.errorbar(
+#             x_pos, center, yerr=yerr, fmt='none',
+#             ecolor=interval_color, elinewidth=interval_linewidth,
+#             capsize=interval_capsize, capthick=interval_capthick,
+#             alpha=interval_alpha, zorder=interval_zorder,
+#         )
+#         return low, high
+
+#     def _upper_boxplot_whisker(vals):
+#         vals = np.asarray(vals, dtype=float)
+#         vals = vals[~np.isnan(vals)]
+#         if len(vals) == 0:
+#             return np.nan
+
+#         q1, q3 = np.percentile(vals, [25, 75])
+#         iqr = q3 - q1
+#         upper_limit = q3 + 1.5 * iqr
+#         valid = vals[vals <= upper_limit]
+
+#         if len(valid) == 0:
+#             return np.max(vals)
+
+#         return np.max(valid)
+
+#     for group_idx, (label, model_list) in enumerate(final_groups.items()):
+#         color = colors[label]
+
+#         if mode == 'bar':
+#             scores = []
+#             for col_name in model_list:
+#                 if col_name is None:
+#                     scores.append(None)
+#                     continue
+
+#                 score = df[df[model_col] == col_name][score_col].values
+#                 scores.append(score[0] if len(score) > 0 else 0)
+
+#             first_plotted = True
+#             for tick_idx in range(len(scores)):
+#                 if tick_idx >= n_groups or scores[tick_idx] is None:
+#                     continue
+
+#                 col_name = model_list[tick_idx]
+#                 if col_name is None:
+#                     continue
+
+#                 cw = cluster_widths[tick_idx]
+#                 left_edge = group_positions[tick_idx] - cw / 2.0
+#                 x_pos = left_edge + group_idx * (bar_width + bar_spacing) + bar_width / 2.0
+
+#                 plotted_positions[(tick_idx, col_name)] = x_pos
+
+#                 ax.bar(
+#                     x_pos,
+#                     scores[tick_idx],
+#                     width=bar_width,
+#                     color=color,
+#                     edgecolor=bar_outline_color,
+#                     linewidth=bar_outline_width,
+#                     label=label if first_plotted else "",
+#                     zorder=2,
+#                 )
+
+#                 interval = _draw_interval(x_pos, scores[tick_idx], col_name)
+#                 plotted_upper_whiskers[(tick_idx, col_name)] = (
+#                     interval[1] if interval is not None else scores[tick_idx]
+#                 )
+#                 first_plotted = False
+
+#         elif mode == 'box':
+#             first_plotted = True
+#             for tick_idx, col_name in enumerate(model_list):
+#                 if tick_idx >= n_groups or col_name is None:
+#                     continue
+
+#                 if col_name not in df.columns:
+#                     continue
+
+#                 vals = df[col_name].dropna().values.tolist()
+#                 if not vals:
+#                     continue
+
+#                 cw = cluster_widths[tick_idx]
+#                 left_edge = group_positions[tick_idx] - cw / 2.0
+#                 x_pos = left_edge + group_idx * (bar_width + bar_spacing) + bar_width / 2.0
+
+#                 plotted_positions[(tick_idx, col_name)] = x_pos
+#                 plotted_upper_whiskers[(tick_idx, col_name)] = _upper_boxplot_whisker(vals)
+
+#                 flier_c = box_flier_color if box_flier_color is not None else color
+
+#                 ax.boxplot(
+#                     [vals],
+#                     positions=[x_pos],
+#                     widths=bar_width * 0.9,
+#                     patch_artist=True,
+#                     notch=box_notch,
+#                     manage_ticks=False,
+#                     zorder=2,
+#                     flierprops=dict(
+#                         marker=box_flier_marker,
+#                         markersize=box_flier_size,
+#                         markerfacecolor=flier_c,
+#                         markeredgecolor=flier_c,
+#                         alpha=box_flier_alpha,
+#                     ),
+#                     medianprops=dict(
+#                         color=box_median_color,
+#                         linewidth=box_median_width,
+#                     ),
+#                     whiskerprops=dict(
+#                         color=bar_outline_color,
+#                         linewidth=box_whisker_width,
+#                         linestyle=box_whisker_style,
+#                     ),
+#                     capprops=dict(
+#                         color='none',
+#                         linewidth=0,
+#                     ),
+#                     boxprops=dict(
+#                         facecolor=color,
+#                         edgecolor=bar_outline_color,
+#                         linewidth=bar_outline_width,
+#                         alpha=box_patch_alpha,
+#                     ),
+#                 )
+#                 first_plotted = False
+
+#     # Optional raw replicate dots. Only draw for bars with matching raw observations.
+#     if raw_points_df is not None and mode == 'bar':
+#         point_model_col = raw_points_model_col or model_col
+#         point_score_col = raw_points_score_col or score_col
+#         rng = np.random.default_rng(raw_points_seed)
+
+#         def _point_style(setting, col_name, label, prefix_match=False):
+#             if not isinstance(setting, dict): return setting
+#             if col_name in setting: return setting[col_name]
+#             if label in setting: return setting[label]
+#             if prefix_match:
+#                 matches=[prefix for prefix in setting if isinstance(prefix, str) and str(col_name).startswith(prefix)]
+#                 if matches: return setting[max(matches, key=len)]
+#             return None
+
+#         for label, model_list in final_groups.items():
+#             for tick_idx, col_name in enumerate(model_list):
+#                 if (tick_idx, col_name) not in plotted_positions:
+#                     continue
+#                 sub = raw_points_df.loc[raw_points_df[point_model_col] == col_name]
+#                 if raw_points_replicate_col is not None and raw_points_replicate_col in sub.columns:
+#                     sub = sub.sort_values(raw_points_replicate_col, kind='stable')
+#                 values = pd.to_numeric(sub[point_score_col], errors='coerce').to_numpy(float)
+#                 values = values[np.isfinite(values)]
+#                 if not len(values):
+#                     continue
+
+#                 jitter = _point_style(raw_points_jitter, col_name, label)
+#                 x_pos = plotted_positions[(tick_idx, col_name)]
+#                 x_points = x_pos + rng.uniform(-jitter, jitter, len(values)) * bar_width
+#                 ax.scatter(
+#                     x_points, values,
+#                     s=_point_style(raw_points_size, col_name, label),
+#                     marker=_point_style(raw_points_marker, col_name, label),
+#                     facecolors=_point_style(raw_points_facecolor, col_name, label, prefix_match=True),
+#                     edgecolors=_point_style(raw_points_edgecolor, col_name, label),
+#                     linewidths=_point_style(raw_points_edgewidth, col_name, label),
+#                     alpha=_point_style(raw_points_alpha, col_name, label),
+#                     zorder=_point_style(raw_points_zorder, col_name, label),
+#                 )
+
+#     if pval_df is not None and mode in ['box', 'bar']:
+#         for tick_idx in range(n_groups):
+#             cols_at_tick = []
+#             for label, model_list in final_groups.items():
+#                 if tick_idx < len(model_list):
+#                     col_name = model_list[tick_idx]
+#                     if col_name is not None and (tick_idx, col_name) in plotted_positions:
+#                         cols_at_tick.append(col_name)
+
+#             if len(cols_at_tick) < 2:
+#                 continue
+
+#             comparison_source = pval_pairs if pval_pairs is not None else pval_comparisons
+
+#             if comparison_source is None:
+#                 if pval_base_only:
+#                     if pval_base_col is None:
+#                         raise ValueError(
+#                             "pval_base_col must be provided when pval_base_only=True."
+#                         )
+#                     if pval_base_col not in cols_at_tick:
+#                         comparisons = []
+#                     else:
+#                         comparisons = [
+#                             (pval_base_col, col)
+#                             for col in cols_at_tick
+#                             if col != pval_base_col
+#                         ]
+#                 else:
+#                     comparisons = [
+#                         (cols_at_tick[i], cols_at_tick[j])
+#                         for i in range(len(cols_at_tick) - 1)
+#                         for j in range(i + 1, len(cols_at_tick))
+#                     ]
+#             else:
+#                 comparisons = comparison_source
+
+#             upper_vals = [
+#                 plotted_upper_whiskers[(tick_idx, col)]
+#                 for col in cols_at_tick
+#                 if (tick_idx, col) in plotted_upper_whiskers
+#             ]
+
+#             if len(upper_vals) == 0:
+#                 continue
+
+#             if pval_outside_axes:
+#                 base_y = 1.0 + pval_bar_offset
+#                 pval_transform = ax.get_xaxis_transform()
+#             else:
+#                 base_y = np.nanmax(upper_vals) + pval_bar_offset
+#                 pval_transform = None
+
+#             pval_levels = []
+#             hierarchical_counter = 0
+
+#             def _intervals_overlap(interval_a, interval_b, eps=1e-12):
+#                 a1, a2 = interval_a
+#                 b1, b2 = interval_b
+#                 return max(a1, b1) < min(a2, b2) - eps
+
+#             for col_a, col_b in comparisons:
+#                 if (tick_idx, col_a) not in plotted_positions:
+#                     continue
+#                 if (tick_idx, col_b) not in plotted_positions:
+#                     continue
+
+#                 x_a = plotted_positions[(tick_idx, col_a)]
+#                 x_b = plotted_positions[(tick_idx, col_b)]
+
+#                 if x_a <= x_b:
+#                     x1, x2 = x_a, x_b
+#                 else:
+#                     x1, x2 = x_b, x_a
+
+#                 pval_value = None
+
+#                 if col_a in pval_df.index and col_b in pval_df.columns:
+#                     pval_value = pval_df.loc[col_a, col_b]
+#                 elif col_b in pval_df.index and col_a in pval_df.columns:
+#                     pval_value = pval_df.loc[col_b, col_a]
+
+#                 if pval_value is None:
+#                     continue
+#                 if pd.isna(pval_value):
+#                     continue
+
+#                 if pval_format == 'stars':
+#                     pval_text = _pval_to_stars(pval_value)
+#                 else:
+#                     pval_text = str(pval_value)
+
+#                 if pval_text is None:
+#                     continue
+#                 if str(pval_text) == '':
+#                     continue
+
+#                 current_interval = (x1, x2)
+
+#                 if pval_merge_nonoverlapping:
+#                     assigned_level = None
+
+#                     for level_idx, occupied_intervals in enumerate(pval_levels):
+#                         has_overlap = any(
+#                             _intervals_overlap(current_interval, existing_interval)
+#                             for existing_interval in occupied_intervals
+#                         )
+
+#                         if not has_overlap:
+#                             assigned_level = level_idx
+#                             break
+
+#                     if assigned_level is None:
+#                         assigned_level = len(pval_levels)
+#                         pval_levels.append([])
+
+#                     pval_levels[assigned_level].append(current_interval)
+
+#                 else:
+#                     assigned_level = hierarchical_counter
+#                     hierarchical_counter += 1
+
+#                 y = base_y + assigned_level * pval_bar_spacing
+
+#                 if pval_outside_axes:
+#                     ax.plot(
+#                         [x1, x2],
+#                         [y, y],
+#                         transform=pval_transform,
+#                         color=pval_color,
+#                         linewidth=pval_linewidth,
+#                         solid_capstyle='butt',
+#                         clip_on=False,
+#                         zorder=3,
+#                     )
+#                 else:
+#                     ax.plot(
+#                         [x1, x2],
+#                         [y, y],
+#                         color=pval_color,
+#                         linewidth=pval_linewidth,
+#                         solid_capstyle='butt',
+#                         zorder=3,
+#                     )
+
+#                 if str(pval_text).lower() == 'ns':
+#                     text_offset = pval_ns_text_offset
+#                 elif set(str(pval_text)) <= {'*'}:
+#                     text_offset = pval_star_text_offset
+#                 else:
+#                     text_offset = pval_text_offset
+
+#                 if pval_outside_axes:
+#                     ax.text(
+#                         (x1 + x2) / 2.0,
+#                         y + text_offset,
+#                         str(pval_text),
+#                         transform=pval_transform,
+#                         ha='center',
+#                         va='bottom',
+#                         fontsize=pval_fontsize,
+#                         fontfamily=default_font,
+#                         color=pval_color,
+#                         clip_on=False,
+#                         zorder=4,
+#                     )
+#                 else:
+#                     ax.text(
+#                         (x1 + x2) / 2.0,
+#                         y + text_offset,
+#                         str(pval_text),
+#                         ha='center',
+#                         va='bottom',
+#                         fontsize=pval_fontsize,
+#                         fontfamily=default_font,
+#                         color=pval_color,
+#                         zorder=4,
+#                     )
+
+#     for y_val, style, col_name in hline_entries:
+#         ax.axhline(
+#             y=y_val,
+#             color=style.get('color', 'gray'),
+#             linestyle=style.get('linestyle', '--'),
+#             linewidth=style.get('linewidth', 1.5),
+#             alpha=style.get('alpha', 1.0),
+#             label=style.get('label', col_name),
+#             zorder=1,
+#         )
+
+#     if hline_y is not None:
+#         line_label = hline_label if hline_in_legend else None
+
+#         ax.axhline(
+#             y=hline_y,
+#             color=hline_color,
+#             linestyle=hline_style,
+#             linewidth=hline_width,
+#             label=line_label,
+#             zorder=1,
+#         )
+
+#         if hline_text is not None:
+#             text_color = hline_text_color if hline_text_color is not None else hline_color
+#             x_range = group_positions[-1] - group_positions[0] if len(group_positions) > 1 else 1
+#             text_x = group_positions[0] + (x_range * hline_text_x_offset)
+
+#             if hline_text_position == 'above':
+#                 text_y = hline_y + hline_text_offset
+#                 va = 'bottom'
+#             else:
+#                 text_y = hline_y - hline_text_offset
+#                 va = 'top'
+
+#             ax.text(
+#                 text_x,
+#                 text_y,
+#                 hline_text,
+#                 color=text_color,
+#                 fontsize=hline_text_fontsize,
+#                 fontfamily=default_font,
+#                 va=va,
+#                 ha='left',
+#                 zorder=3,
+#             )
+
+#     if hide_x_ticks:
+#         ax.set_xticks([])
+#     else:
+#         ax.set_xticks(group_positions)
+
+#     ax.set_xlabel(
+#         params['xlabel'],
+#         fontsize=params['xlabel_fontsize'],
+#         fontfamily=default_font,
+#         labelpad=params['xlabel_pad'],
+#     )
+#     ax.set_ylabel(
+#         params['ylabel'],
+#         fontsize=params['ylabel_fontsize'],
+#         fontfamily=default_font,
+#         labelpad=params['ylabel_pad'],
+#     )
+
+#     ax.spines['top'].set_visible(False)
+#     ax.spines['right'].set_visible(False)
+#     ax.spines['left'].set_linewidth(params['axis_linewidth'])
+#     ax.spines['bottom'].set_linewidth(params['axis_linewidth'])
+
+#     ax.tick_params(
+#         axis='both',
+#         which='major',
+#         length=params['tick_length'],
+#         width=params['axis_linewidth'],
+#         direction='out',
+#         pad=params['tick_length'] + 2,
+#     )
+#     ax.tick_params(axis='x', labelsize=params['xtick_labelsize'])
+#     ax.tick_params(axis='y', labelsize=params['ytick_labelsize'])
+
+#     if not hide_x_ticks:
+#         ax.set_xticklabels(x_ticks_final, rotation=xtick_rotation, ha='center')
+
+#     if ylim is not None:
+#         ax.set_ylim(ylim)
+
+#     if grid_alpha > 0:
+#         ax.grid(
+#             True,
+#             alpha=grid_alpha,
+#             linestyle='-',
+#             linewidth=0.5,
+#             axis='y',
+#             zorder=0,
+#         )
+
+#     for lbl in ax.get_xticklabels() + ax.get_yticklabels():
+#         lbl.set_fontfamily(default_font)
+
+#     handles = []
+#     labels_list = []
+
+#     for lbl_key in model_groups.keys():
+#         c = colors[lbl_key]
+#         handles.append(
+#             mpatches.Patch(
+#                 facecolor=c,
+#                 edgecolor=bar_outline_color,
+#                 linewidth=bar_outline_width,
+#             )
+#         )
+#         labels_list.append(lbl_key)
+
+#     for y_val, style, col_name in hline_entries:
+#         handles.append(
+#             Line2D(
+#                 [0],
+#                 [0],
+#                 color=style.get('color', 'gray'),
+#                 linestyle=style.get('linestyle', '--'),
+#                 linewidth=style.get('linewidth', 1.5) * params['legend_handle_size'],
+#                 alpha=style.get('alpha', 1.0),
+#             )
+#         )
+#         labels_list.append(style.get('label', col_name))
+
+#     if hline_y is not None and hline_label is not None and hline_in_legend:
+#         handles.append(
+#             Line2D(
+#                 [0],
+#                 [0],
+#                 color=hline_color,
+#                 linestyle=hline_style,
+#                 linewidth=hline_width * params['legend_handle_size'],
+#             )
+#         )
+#         labels_list.append(hline_label)
+
+#     if legend_mode == 'integrated':
+#         bbox = legend_bbox if legend_bbox is not None else (0.5, -0.08)
+#         legend = fig.legend(
+#             handles,
+#             labels_list,
+#             loc=legend_loc,
+#             bbox_to_anchor=bbox,
+#             ncol=legend_ncol,
+#             frameon=False,
+#             fontsize=params['legend_fontsize'],
+#         )
+#         for text in legend.get_texts():
+#             text.set_fontfamily(default_font)
+
+#     if created_own_ax:
+#         plt.tight_layout()
+
+#     if params.get('title', '') not in ['', None]:
+#         title_weight = 'bold' if params['title_bold'] else 'normal'
+
+#         ax.text(
+#             0.5,
+#             params.get('title_y', 1.04),
+#             params['title'],
+#             transform=ax.transAxes,
+#             ha='center',
+#             va='center',
+#             fontsize=params['title_fontsize'],
+#             fontfamily=default_font,
+#             fontweight=title_weight,
+#             color=params.get('title_color', 'black'),
+#             bbox=params.get('title_bbox', None),
+#             clip_on=False,
+#             zorder=100,
+#         )
+
+#     if save_path:
+#         suffix = '_plot' if legend_mode == 'separate' else ''
+
+#         fig.savefig(
+#             f"{save_path}{suffix}.pdf",
+#             format='pdf',
+#             bbox_inches='tight',
+#             dpi=300,
+#         )
+#         fig.savefig(
+#             f"{save_path}{suffix}.png",
+#             format='png',
+#             dpi=300,
+#             bbox_inches='tight',
+#         )
+
+#     if show:
+#         plt.show()
+
+#     if legend_mode == 'separate' and created_own_ax:
+#         n_items = len(handles)
+#         fig_legend = plt.figure(
+#             figsize=(
+#                 params['legend_handle_size'] * 2,
+#                 n_items * 0.4 * params['legend_handle_size'],
+#             ),
+#             dpi=params['dpi'],
+#         )
+#         ax_legend = fig_legend.add_subplot(111)
+#         ax_legend.axis('off')
+
+#         legend = ax_legend.legend(
+#             handles,
+#             labels_list,
+#             loc='center',
+#             frameon=False,
+#             fontsize=params['legend_fontsize'],
+#             ncol=legend_ncol,
+#         )
+#         for text in legend.get_texts():
+#             text.set_fontfamily(default_font)
+
+#         plt.tight_layout()
+
+#         if save_path:
+#             fig_legend.savefig(
+#                 f"{save_path}_legend.pdf",
+#                 format='pdf',
+#                 bbox_inches='tight',
+#                 dpi=300,
+#             )
+#             fig_legend.savefig(
+#                 f"{save_path}_legend.png",
+#                 format='png',
+#                 dpi=300,
+#             )
+
+#         if show:
+#             plt.show()
+
+#     return fig, ax
+
+
+def plot_model_performance_box_grid_v3(
+    plot_dict,
+    save_path=None,
+    panel_gap=0.0,
+    grid_dpi=300,
+    **base_plotting_parameters,
+):
+    """
+    Plot a horizontal grid of bar/box panels using
+    plot_model_performance_bars_or_box_v3().
+
+    Every base plotting argument can be overridden independently for each
+    panel by placing it directly inside that panel's plot_dict entry.
+
+    Examples of per-panel overrides include:
+        mode, model_col, score_col, model_groups, x_ticks, colors, ylim,
+        grid_alpha, bar/box styling, interval_df and interval styling,
+        p-value settings, reference lines, legend settings, etc.
+
+    `plot_params` is merged separately so individual panels can override
+    ylabel, xlabel, font sizes, title styling, tick styling, etc.
+
+    Reserved panel keys:
+        df          : dataframe plotted in that panel
+        title       : convenience title override
+        plot_params : dictionary merged over the global plot_params
+
+    The grid itself controls ax/show/save_path, so those are not forwarded
+    from individual panel dictionaries.
+    """
+    matplotlib.rcParams['font.family'] = 'sans-serif'
+    matplotlib.rcParams['font.sans-serif'] = ['Nimbus Sans', 'Nimbus Sans L', 'Arial', 'Helvetica']
+    matplotlib.rcParams['pdf.fonttype'] = 42
+
+    if not isinstance(plot_dict, dict) or len(plot_dict) == 0:
+        raise ValueError("plot_dict must be a non-empty dictionary.")
+
+    base_plot_params = base_plotting_parameters.get('plot_params', {}).copy()
+    single_figsize = base_plot_params.get('figsize', (1.20, 1.65))
+    single_w, single_h = single_figsize
+
+    n_panels = len(plot_dict)
+    fig_w = n_panels * single_w + max(n_panels - 1, 0) * panel_gap
+    fig_h = single_h
+
+    # Probe one panel to preserve the same physical axes geometry used by the
+    # original grid function. Individual panel labels/styles may differ, but
+    # all panels retain the same slot size for consistent figure assembly.
+    probe_fig, probe_ax = plt.subplots(figsize=single_figsize, dpi=grid_dpi)
+    probe_ax.set_xlabel(
+        base_plot_params.get('xlabel', ''),
+        fontsize=base_plot_params.get('xlabel_fontsize', 12),
+        fontfamily=base_plotting_parameters.get('default_font', 'Nimbus Sans'),
+        labelpad=base_plot_params.get('xlabel_pad', 4.0),
+    )
+    probe_ax.set_ylabel(
+        base_plot_params.get('ylabel', ''),
+        fontsize=base_plot_params.get('ylabel_fontsize', 12),
+        fontfamily=base_plotting_parameters.get('default_font', 'Nimbus Sans'),
+        labelpad=base_plot_params.get('ylabel_pad', 4.0),
+    )
+    probe_ylim = base_plotting_parameters.get('ylim', (0.0, 1.0))
+    if probe_ylim is not None:
+        probe_ax.set_ylim(probe_ylim)
+    probe_ax.set_xticks([])
+    probe_ax.tick_params(
+        axis='both', which='major',
+        length=base_plot_params.get('tick_length', 4.0),
+        width=base_plot_params.get('axis_linewidth', 0.8),
+        direction='out',
+        pad=base_plot_params.get('tick_length', 4.0) + 2,
+    )
+    probe_ax.tick_params(axis='x', labelsize=base_plot_params.get('xtick_labelsize', 10))
+    probe_ax.tick_params(axis='y', labelsize=base_plot_params.get('ytick_labelsize', 10))
+
+    plt.figure(probe_fig.number)
+    plt.tight_layout()
+    probe_pos = probe_ax.get_position()
+    plt.close(probe_fig)
+
+    fig = plt.figure(figsize=(fig_w, fig_h), dpi=grid_dpi)
+    axes = []
+
+    reserved_keys = {'df', 'title', 'plot_params', 'ax', 'show', 'save_path'}
+
+    for i, (panel_key, panel_info) in enumerate(plot_dict.items()):
+        if not isinstance(panel_info, dict):
+            raise TypeError(f"plot_dict[{panel_key!r}] must be a dictionary.")
+        if 'df' not in panel_info:
+            raise ValueError(f"plot_dict[{panel_key!r}] is missing required key 'df'.")
+
+        slot_left = i * (single_w + panel_gap)
+        ax_left = (slot_left + probe_pos.x0 * single_w) / fig_w
+        ax_bottom = (probe_pos.y0 * single_h) / fig_h
+        ax_width = (probe_pos.width * single_w) / fig_w
+        ax_height = (probe_pos.height * single_h) / fig_h
+
+        ax = fig.add_axes([ax_left, ax_bottom, ax_width, ax_height])
+        axes.append(ax)
+
+        # Start from global defaults, then let this panel override ANY argument
+        # accepted by plot_model_performance_bars_or_box_v3(). This includes
+        # model_col/score_col, mode, model_groups, x_ticks, colors, ylim,
+        # interval settings, p-value settings, bar/box styles, etc.
+        panel_params = base_plotting_parameters.copy()
+        for key, value in panel_info.items():
+            if key not in reserved_keys:
+                panel_params[key] = value
+
+        # plot_params is nested, so merge rather than replace it.
+        panel_plot_params = base_plot_params.copy()
+        panel_plot_params['title'] = panel_info.get('title', panel_key)
+        if panel_info.get('plot_params') is not None:
+            panel_plot_params.update(panel_info['plot_params'])
+        panel_params['plot_params'] = panel_plot_params
+
+        # Grid owns these.
+        panel_params.pop('ax', None)
+        panel_params.pop('show', None)
+        panel_params.pop('save_path', None)
+
+        plot_model_performance_bars_or_box_v3(
+            df=panel_info['df'],
+            ax=ax,
+            show=False,
+            save_path=None,
+            **panel_params,
+        )
+
+    if save_path is not None:
+        fig.savefig(f"{save_path}.pdf", format='pdf', bbox_inches='tight', dpi=grid_dpi)
+        fig.savefig(f"{save_path}.png", format='png', bbox_inches='tight', dpi=grid_dpi)
+
+    plt.show()
+    return fig, axes
 
 def plot_model_performance_bars_or_box_v3(
     df,
@@ -559,6 +2606,31 @@ def plot_model_performance_bars_or_box_v3(
     ax=None,
     show=True,
     save_path=None,
+    # Optional replicate overlay on bar plots
+    raw_points_df=None,
+    raw_points_model_col=None,
+    raw_points_score_col=None,
+    raw_points_replicate_col='seed',
+    raw_points_jitter=0.22,
+    raw_points_size=12,
+    raw_points_marker='o',
+    raw_points_facecolor='white',
+    raw_points_edgecolor='black',
+    raw_points_edgewidth=0.4,
+    raw_points_alpha=0.9,
+    raw_points_zorder=5,
+    raw_points_seed=0,
+    # NEW: optional point overlay on box plots (points = the same values each box is built from)
+    box_show_points=False,
+    box_points_jitter=0.20,
+    box_points_size=4,
+    box_points_marker='o',
+    box_points_facecolor='#1E1E1E',
+    box_points_edgecolor='none',
+    box_points_edgewidth=0.0,
+    box_points_alpha=0.8,
+    box_points_zorder=5,
+    box_points_seed=0,
 ):
     matplotlib.rcParams['font.family'] = 'sans-serif'
     matplotlib.rcParams['font.sans-serif'] = ['Nimbus Sans', 'Nimbus Sans L', 'Arial', 'Helvetica']
@@ -788,6 +2860,9 @@ def plot_model_performance_bars_or_box_v3(
 
         return np.max(valid)
 
+    # NEW: dedicated RNG for box-point jitter (independent of the bar overlay RNG)
+    box_rng = np.random.default_rng(box_points_seed)
+
     for group_idx, (label, model_list) in enumerate(final_groups.items()):
         color = colors[label]
 
@@ -890,7 +2965,65 @@ def plot_model_performance_bars_or_box_v3(
                         alpha=box_patch_alpha,
                     ),
                 )
+
+                # NEW: overlay the exact values the box summarizes (one point per row of df)
+                if box_show_points:
+                    pts = np.asarray(vals, dtype=float)
+                    jit = box_rng.uniform(-box_points_jitter, box_points_jitter, len(pts)) * bar_width
+                    ax.scatter(
+                        x_pos + jit,
+                        pts,
+                        s=box_points_size,
+                        marker=box_points_marker,
+                        facecolors=box_points_facecolor,
+                        edgecolors=box_points_edgecolor,
+                        linewidths=box_points_edgewidth,
+                        alpha=box_points_alpha,
+                        zorder=box_points_zorder,
+                    )
+
                 first_plotted = False
+
+    # Optional raw replicate dots. Only draw for bars with matching raw observations.
+    if raw_points_df is not None and mode == 'bar':
+        point_model_col = raw_points_model_col or model_col
+        point_score_col = raw_points_score_col or score_col
+        rng = np.random.default_rng(raw_points_seed)
+
+        def _point_style(setting, col_name, label, prefix_match=False):
+            if not isinstance(setting, dict): return setting
+            if col_name in setting: return setting[col_name]
+            if label in setting: return setting[label]
+            if prefix_match:
+                matches=[prefix for prefix in setting if isinstance(prefix, str) and str(col_name).startswith(prefix)]
+                if matches: return setting[max(matches, key=len)]
+            return None
+
+        for label, model_list in final_groups.items():
+            for tick_idx, col_name in enumerate(model_list):
+                if (tick_idx, col_name) not in plotted_positions:
+                    continue
+                sub = raw_points_df.loc[raw_points_df[point_model_col] == col_name]
+                if raw_points_replicate_col is not None and raw_points_replicate_col in sub.columns:
+                    sub = sub.sort_values(raw_points_replicate_col, kind='stable')
+                values = pd.to_numeric(sub[point_score_col], errors='coerce').to_numpy(float)
+                values = values[np.isfinite(values)]
+                if not len(values):
+                    continue
+
+                jitter = _point_style(raw_points_jitter, col_name, label)
+                x_pos = plotted_positions[(tick_idx, col_name)]
+                x_points = x_pos + rng.uniform(-jitter, jitter, len(values)) * bar_width
+                ax.scatter(
+                    x_points, values,
+                    s=_point_style(raw_points_size, col_name, label),
+                    marker=_point_style(raw_points_marker, col_name, label),
+                    facecolors=_point_style(raw_points_facecolor, col_name, label, prefix_match=True),
+                    edgecolors=_point_style(raw_points_edgecolor, col_name, label),
+                    linewidths=_point_style(raw_points_edgewidth, col_name, label),
+                    alpha=_point_style(raw_points_alpha, col_name, label),
+                    zorder=_point_style(raw_points_zorder, col_name, label),
+                )
 
     if pval_df is not None and mode in ['box', 'bar']:
         for tick_idx in range(n_groups):
@@ -1307,142 +3440,6 @@ def plot_model_performance_bars_or_box_v3(
             plt.show()
 
     return fig, ax
-
-def plot_model_performance_box_grid_v3(
-    plot_dict,
-    save_path=None,
-    panel_gap=0.0,
-    grid_dpi=300,
-    **base_plotting_parameters,
-):
-    """
-    Plot a horizontal grid of bar/box panels using
-    plot_model_performance_bars_or_box_v3().
-
-    Every base plotting argument can be overridden independently for each
-    panel by placing it directly inside that panel's plot_dict entry.
-
-    Examples of per-panel overrides include:
-        mode, model_col, score_col, model_groups, x_ticks, colors, ylim,
-        grid_alpha, bar/box styling, interval_df and interval styling,
-        p-value settings, reference lines, legend settings, etc.
-
-    `plot_params` is merged separately so individual panels can override
-    ylabel, xlabel, font sizes, title styling, tick styling, etc.
-
-    Reserved panel keys:
-        df          : dataframe plotted in that panel
-        title       : convenience title override
-        plot_params : dictionary merged over the global plot_params
-
-    The grid itself controls ax/show/save_path, so those are not forwarded
-    from individual panel dictionaries.
-    """
-    matplotlib.rcParams['font.family'] = 'sans-serif'
-    matplotlib.rcParams['font.sans-serif'] = ['Nimbus Sans', 'Nimbus Sans L', 'Arial', 'Helvetica']
-    matplotlib.rcParams['pdf.fonttype'] = 42
-
-    if not isinstance(plot_dict, dict) or len(plot_dict) == 0:
-        raise ValueError("plot_dict must be a non-empty dictionary.")
-
-    base_plot_params = base_plotting_parameters.get('plot_params', {}).copy()
-    single_figsize = base_plot_params.get('figsize', (1.20, 1.65))
-    single_w, single_h = single_figsize
-
-    n_panels = len(plot_dict)
-    fig_w = n_panels * single_w + max(n_panels - 1, 0) * panel_gap
-    fig_h = single_h
-
-    # Probe one panel to preserve the same physical axes geometry used by the
-    # original grid function. Individual panel labels/styles may differ, but
-    # all panels retain the same slot size for consistent figure assembly.
-    probe_fig, probe_ax = plt.subplots(figsize=single_figsize, dpi=grid_dpi)
-    probe_ax.set_xlabel(
-        base_plot_params.get('xlabel', ''),
-        fontsize=base_plot_params.get('xlabel_fontsize', 12),
-        fontfamily=base_plotting_parameters.get('default_font', 'Nimbus Sans'),
-        labelpad=base_plot_params.get('xlabel_pad', 4.0),
-    )
-    probe_ax.set_ylabel(
-        base_plot_params.get('ylabel', ''),
-        fontsize=base_plot_params.get('ylabel_fontsize', 12),
-        fontfamily=base_plotting_parameters.get('default_font', 'Nimbus Sans'),
-        labelpad=base_plot_params.get('ylabel_pad', 4.0),
-    )
-    probe_ylim = base_plotting_parameters.get('ylim', (0.0, 1.0))
-    if probe_ylim is not None:
-        probe_ax.set_ylim(probe_ylim)
-    probe_ax.set_xticks([])
-    probe_ax.tick_params(
-        axis='both', which='major',
-        length=base_plot_params.get('tick_length', 4.0),
-        width=base_plot_params.get('axis_linewidth', 0.8),
-        direction='out',
-        pad=base_plot_params.get('tick_length', 4.0) + 2,
-    )
-    probe_ax.tick_params(axis='x', labelsize=base_plot_params.get('xtick_labelsize', 10))
-    probe_ax.tick_params(axis='y', labelsize=base_plot_params.get('ytick_labelsize', 10))
-
-    plt.figure(probe_fig.number)
-    plt.tight_layout()
-    probe_pos = probe_ax.get_position()
-    plt.close(probe_fig)
-
-    fig = plt.figure(figsize=(fig_w, fig_h), dpi=grid_dpi)
-    axes = []
-
-    reserved_keys = {'df', 'title', 'plot_params', 'ax', 'show', 'save_path'}
-
-    for i, (panel_key, panel_info) in enumerate(plot_dict.items()):
-        if not isinstance(panel_info, dict):
-            raise TypeError(f"plot_dict[{panel_key!r}] must be a dictionary.")
-        if 'df' not in panel_info:
-            raise ValueError(f"plot_dict[{panel_key!r}] is missing required key 'df'.")
-
-        slot_left = i * (single_w + panel_gap)
-        ax_left = (slot_left + probe_pos.x0 * single_w) / fig_w
-        ax_bottom = (probe_pos.y0 * single_h) / fig_h
-        ax_width = (probe_pos.width * single_w) / fig_w
-        ax_height = (probe_pos.height * single_h) / fig_h
-
-        ax = fig.add_axes([ax_left, ax_bottom, ax_width, ax_height])
-        axes.append(ax)
-
-        # Start from global defaults, then let this panel override ANY argument
-        # accepted by plot_model_performance_bars_or_box_v3(). This includes
-        # model_col/score_col, mode, model_groups, x_ticks, colors, ylim,
-        # interval settings, p-value settings, bar/box styles, etc.
-        panel_params = base_plotting_parameters.copy()
-        for key, value in panel_info.items():
-            if key not in reserved_keys:
-                panel_params[key] = value
-
-        # plot_params is nested, so merge rather than replace it.
-        panel_plot_params = base_plot_params.copy()
-        panel_plot_params['title'] = panel_info.get('title', panel_key)
-        if panel_info.get('plot_params') is not None:
-            panel_plot_params.update(panel_info['plot_params'])
-        panel_params['plot_params'] = panel_plot_params
-
-        # Grid owns these.
-        panel_params.pop('ax', None)
-        panel_params.pop('show', None)
-        panel_params.pop('save_path', None)
-
-        plot_model_performance_bars_or_box_v3(
-            df=panel_info['df'],
-            ax=ax,
-            show=False,
-            save_path=None,
-            **panel_params,
-        )
-
-    if save_path is not None:
-        fig.savefig(f"{save_path}.pdf", format='pdf', bbox_inches='tight', dpi=grid_dpi)
-        fig.savefig(f"{save_path}.png", format='png', bbox_inches='tight', dpi=grid_dpi)
-
-    plt.show()
-    return fig, axes
 
 def plot_model_performance_bars_or_box_v2(
     df,
@@ -4719,6 +6716,484 @@ def plot_bar_grouped_advanced(
 
         plt.show()
 
+# def plot_bar_grouped_advanced_v2(
+#     df,
+#     cols,
+#     figsize=(10,4),
+#     dpi=150,
+#     default_font='Nimbus Sans',
+#     colors=None,
+#     bar_width=0.25,
+#     group_spacing=0.3,
+#     bar_edgecolor='none',
+#     bar_edgewidth=0.3,
+#     alpha=1.0,
+#     x_margin=None,
+#     horizontal=False,
+#     xlabel='',
+#     ylabel='',
+#     xlabel_fontsize=10,
+#     ylabel_fontsize=10,
+#     xlabel_pad=4.0,
+#     ylabel_pad=4.0,
+#     title='',
+#     title_fontsize=12,
+#     title_bold=True,
+#     xtick_labelsize=8,
+#     ytick_labelsize=8,
+#     tick_length=4.0,
+#     tick_width=0.8,
+#     tick_direction='out',
+#     rotation=0,
+#     axis_linewidth=0.8,
+#     ylim=None,
+#     xlim=None,
+#     grid_alpha=0.0,
+
+#     # Confidence intervals
+#     interval_df=None,
+#     interval_low_suffix="_ci_low",
+#     interval_high_suffix="_ci_high",
+#     interval_color="black",
+#     interval_linewidth=0.8,
+#     interval_linestyle="-",
+#     interval_capsize=0.0,
+#     interval_capthick=None,
+#     interval_alpha=1.0,
+#     interval_zorder=4,
+
+#     legend_mode='separate',
+#     legend_loc='upper right',
+#     legend_bbox=None,
+#     legend_ncol=1,
+#     legend_fontsize=9,
+#     legend_handle_size=1.0,
+#     legend_labels=None,
+#     save_path=None,
+# ):
+#     import numpy as np
+#     import matplotlib
+#     import matplotlib.pyplot as plt
+
+#     matplotlib.rcParams['font.family']='sans-serif'
+#     matplotlib.rcParams['font.sans-serif']=[
+#         'Nimbus Sans','Nimbus Sans L','Arial','Helvetica'
+#     ]
+#     matplotlib.rcParams['pdf.fonttype']=42
+
+#     default_colors=[
+#         '#1f77b4','#d62728','#2ca02c','#ff7f0e','#9467bd',
+#         '#8c564b','#e377c2','#7f7f7f','#bcbd22','#17becf',
+#     ]
+
+#     if colors is None:
+#         colors=[
+#             default_colors[i%len(default_colors)]
+#             for i in range(len(cols))
+#         ]
+
+#     if legend_labels is None:
+#         legend_labels=cols
+
+#     labels=df.index.tolist()
+#     n_groups=len(labels)
+#     n_bars=len(cols)
+
+#     cluster_width=n_bars*bar_width
+
+#     group_positions=np.array([
+#         i*(cluster_width+group_spacing)+cluster_width/2.0
+#         for i in range(n_groups)
+#     ])
+
+#     edge_margin=x_margin if x_margin is not None else group_spacing/2.0
+
+#     axis_min=group_positions[0]-cluster_width/2.0-edge_margin
+#     axis_max=group_positions[-1]+cluster_width/2.0+edge_margin
+
+#     if interval_df is not None:
+#         interval_df=interval_df.reindex(df.index)
+
+#     def _interval_setting(value,col,idx):
+#         if isinstance(value,dict):
+#             return value.get(col,None)
+#         if isinstance(value,(list,tuple,np.ndarray)):
+#             return value[idx]
+#         return value
+
+#     fig,ax=plt.subplots(
+#         figsize=figsize,
+#         dpi=dpi
+#     )
+
+#     handles=[]
+
+#     for bar_idx,(col,color) in enumerate(
+#         zip(cols,colors)
+#     ):
+#         values=pd.to_numeric(
+#             df[col],
+#             errors="coerce"
+#         ).to_numpy(float)
+
+#         offset=(
+#             -cluster_width/2.0
+#             +bar_idx*bar_width
+#             +bar_width/2.0
+#         )
+
+#         positions=group_positions+offset
+
+#         if horizontal:
+#             bars=ax.barh(
+#                 positions,
+#                 values,
+#                 color=color,
+#                 edgecolor=bar_edgecolor,
+#                 linewidth=bar_edgewidth,
+#                 alpha=alpha,
+#                 height=bar_width,
+#             )
+
+#         else:
+#             bars=ax.bar(
+#                 positions,
+#                 values,
+#                 color=color,
+#                 edgecolor=bar_edgecolor,
+#                 linewidth=bar_edgewidth,
+#                 alpha=alpha,
+#                 width=bar_width,
+#             )
+
+#         handles.append(
+#             bars[0]
+#         )
+
+#         # ----------------------------------------------------------
+#         # Optional confidence intervals
+#         # ----------------------------------------------------------
+#         if interval_df is not None:
+#             low_col=f"{col}{interval_low_suffix}"
+#             high_col=f"{col}{interval_high_suffix}"
+
+#             if (
+#                 low_col in interval_df.columns
+#                 and high_col in interval_df.columns
+#             ):
+#                 low=pd.to_numeric(
+#                     interval_df[low_col],
+#                     errors="coerce"
+#                 ).to_numpy(float)
+
+#                 high=pd.to_numeric(
+#                     interval_df[high_col],
+#                     errors="coerce"
+#                 ).to_numpy(float)
+
+#                 valid=(
+#                     np.isfinite(values)
+#                     & np.isfinite(low)
+#                     & np.isfinite(high)
+#                 )
+
+#                 if np.any(valid):
+#                     lower_err=values[valid]-low[valid]
+#                     upper_err=high[valid]-values[valid]
+
+#                     if np.any(lower_err<0) or np.any(upper_err<0):
+#                         raise ValueError(
+#                             f"Invalid confidence interval for '{col}': "
+#                             "expected ci_low <= value <= ci_high."
+#                         )
+
+#                     err=np.vstack([
+#                         lower_err,
+#                         upper_err
+#                     ])
+
+#                     ecolor=_interval_setting(
+#                         interval_color,
+#                         col,
+#                         bar_idx
+#                     )
+
+#                     elw=_interval_setting(
+#                         interval_linewidth,
+#                         col,
+#                         bar_idx
+#                     )
+
+#                     els=_interval_setting(
+#                         interval_linestyle,
+#                         col,
+#                         bar_idx
+#                     )
+
+#                     ealpha=_interval_setting(
+#                         interval_alpha,
+#                         col,
+#                         bar_idx
+#                     )
+
+#                     capthick=(
+#                         elw
+#                         if interval_capthick is None
+#                         else _interval_setting(
+#                             interval_capthick,
+#                             col,
+#                             bar_idx
+#                         )
+#                     )
+
+#                     if horizontal:
+#                         err_container=ax.errorbar(
+#                             values[valid],
+#                             positions[valid],
+#                             xerr=err,
+#                             fmt='none',
+#                             ecolor=ecolor,
+#                             elinewidth=elw,
+#                             capsize=interval_capsize,
+#                             capthick=capthick,
+#                             alpha=ealpha,
+#                             zorder=interval_zorder,
+#                         )
+
+#                     else:
+#                         err_container=ax.errorbar(
+#                             positions[valid],
+#                             values[valid],
+#                             yerr=err,
+#                             fmt='none',
+#                             ecolor=ecolor,
+#                             elinewidth=elw,
+#                             capsize=interval_capsize,
+#                             capthick=capthick,
+#                             alpha=ealpha,
+#                             zorder=interval_zorder,
+#                         )
+
+#                     # errorbar line collections can be styled independently
+#                     for collection in err_container.lines[2]:
+#                         collection.set_linestyle(els)
+
+#     if horizontal:
+#         ax.set_ylim(
+#             axis_min,
+#             axis_max
+#         )
+
+#         ax.set_yticks(
+#             group_positions
+#         )
+
+#         ax.set_yticklabels(
+#             labels,
+#             fontsize=ytick_labelsize
+#         )
+
+#         ax.invert_yaxis()
+
+#         if xlim is not None:
+#             ax.set_xlim(xlim)
+
+#         if ylim is not None:
+#             ax.set_ylim(ylim)
+
+#     else:
+#         ax.set_xlim(
+#             axis_min,
+#             axis_max
+#         )
+
+#         ax.set_xticks(
+#             group_positions
+#         )
+
+#         ax.set_xticklabels(
+#             labels,
+#             rotation=rotation,
+#             ha='center',
+#             fontsize=xtick_labelsize
+#         )
+
+#         if ylim is not None:
+#             ax.set_ylim(ylim)
+
+#         if xlim is not None:
+#             ax.set_xlim(xlim)
+
+#     ax.set_xlabel(
+#         xlabel,
+#         fontsize=xlabel_fontsize,
+#         fontfamily=default_font,
+#         labelpad=xlabel_pad
+#     )
+
+#     ax.set_ylabel(
+#         ylabel,
+#         fontsize=ylabel_fontsize,
+#         fontfamily=default_font,
+#         labelpad=ylabel_pad
+#     )
+
+#     title_weight='bold' if title_bold else 'normal'
+
+#     ax.set_title(
+#         title,
+#         fontsize=title_fontsize,
+#         fontfamily=default_font,
+#         fontweight=title_weight
+#     )
+
+#     ax.spines['top'].set_visible(False)
+#     ax.spines['right'].set_visible(False)
+
+#     ax.spines['left'].set_linewidth(
+#         axis_linewidth
+#     )
+
+#     ax.spines['bottom'].set_linewidth(
+#         axis_linewidth
+#     )
+
+#     ax.tick_params(
+#         axis='both',
+#         which='major',
+#         length=tick_length,
+#         width=tick_width,
+#         direction=tick_direction,
+#         pad=tick_length+2,
+#     )
+
+#     ax.tick_params(
+#         axis='x',
+#         labelsize=xtick_labelsize
+#     )
+
+#     ax.tick_params(
+#         axis='y',
+#         labelsize=ytick_labelsize
+#     )
+
+#     if grid_alpha>0:
+#         grid_axis='x' if horizontal else 'y'
+
+#         ax.grid(
+#             True,
+#             alpha=grid_alpha,
+#             linestyle='-',
+#             linewidth=0.5,
+#             axis=grid_axis,
+#             zorder=0
+#         )
+
+#     for lbl in (
+#         ax.get_xticklabels()
+#         +ax.get_yticklabels()
+#     ):
+#         lbl.set_fontfamily(
+#             default_font
+#         )
+
+#     if legend_mode=='integrated':
+#         legend_kw=dict(
+#             frameon=False,
+#             fontsize=legend_fontsize,
+#             ncol=legend_ncol
+#         )
+
+#         if legend_bbox is not None:
+#             legend_kw.update(
+#                 bbox_to_anchor=legend_bbox,
+#                 loc=legend_loc
+#             )
+
+#         else:
+#             legend_kw.update(
+#                 loc=legend_loc
+#             )
+
+#         legend=ax.legend(
+#             handles,
+#             legend_labels,
+#             **legend_kw
+#         )
+
+#         for text in legend.get_texts():
+#             text.set_fontfamily(
+#                 default_font
+#             )
+
+#     plt.tight_layout()
+
+#     if save_path:
+#         suffix='_plot' if legend_mode=='separate' else ''
+
+#         fig.savefig(
+#             f"{save_path}{suffix}.pdf",
+#             format='pdf',
+#             bbox_inches='tight',
+#             dpi=300
+#         )
+
+#         fig.savefig(
+#             f"{save_path}{suffix}.png",
+#             format='png',
+#             bbox_inches='tight',
+#             dpi=300
+#         )
+
+#     plt.show()
+
+#     if legend_mode=='separate':
+#         n_items=len(handles)
+
+#         fig_legend=plt.figure(
+#             figsize=(
+#                 legend_handle_size*2,
+#                 n_items*0.4*legend_handle_size
+#             ),
+#             dpi=dpi,
+#         )
+
+#         ax_legend=fig_legend.add_subplot(111)
+#         ax_legend.axis('off')
+
+#         legend=ax_legend.legend(
+#             handles,
+#             legend_labels,
+#             loc='center',
+#             frameon=False,
+#             fontsize=legend_fontsize,
+#             ncol=legend_ncol,
+#         )
+
+#         for text in legend.get_texts():
+#             text.set_fontfamily(
+#                 default_font
+#             )
+
+#         plt.tight_layout()
+
+#         if save_path:
+#             fig_legend.savefig(
+#                 f"{save_path}_legend.pdf",
+#                 format='pdf',
+#                 bbox_inches='tight',
+#                 dpi=300
+#             )
+
+#             fig_legend.savefig(
+#                 f"{save_path}_legend.png",
+#                 format='png',
+#                 bbox_inches='tight',
+#                 dpi=300
+#             )
+
+#         plt.show()
+
 def plot_bar_grouped_advanced_v2(
     df,
     cols,
@@ -4765,6 +7240,22 @@ def plot_bar_grouped_advanced_v2(
     interval_alpha=1.0,
     interval_zorder=4,
 
+    # Raw point overlay
+    raw_points_df=None,
+    raw_points_group_col="allele",
+    raw_points_series_col="model",
+    raw_points_value_col="value",
+    raw_points_replicate_col="seed",
+    raw_points_jitter=0.18,
+    raw_points_size=18,
+    raw_points_marker='o',
+    raw_points_facecolor='white',
+    raw_points_edgecolor='black',
+    raw_points_edgewidth=0.5,
+    raw_points_alpha=0.9,
+    raw_points_zorder=5,
+    raw_points_seed=0,
+
     legend_mode='separate',
     legend_loc='upper right',
     legend_bbox=None,
@@ -4778,77 +7269,57 @@ def plot_bar_grouped_advanced_v2(
     import matplotlib
     import matplotlib.pyplot as plt
 
-    matplotlib.rcParams['font.family']='sans-serif'
-    matplotlib.rcParams['font.sans-serif']=[
-        'Nimbus Sans','Nimbus Sans L','Arial','Helvetica'
-    ]
-    matplotlib.rcParams['pdf.fonttype']=42
+    matplotlib.rcParams['font.family'] = 'sans-serif'
+    matplotlib.rcParams['font.sans-serif'] = ['Nimbus Sans', 'Nimbus Sans L', 'Arial', 'Helvetica']
+    matplotlib.rcParams['pdf.fonttype'] = 42
 
-    default_colors=[
+    default_colors = [
         '#1f77b4','#d62728','#2ca02c','#ff7f0e','#9467bd',
         '#8c564b','#e377c2','#7f7f7f','#bcbd22','#17becf',
     ]
 
     if colors is None:
-        colors=[
-            default_colors[i%len(default_colors)]
-            for i in range(len(cols))
-        ]
+        colors = [default_colors[i % len(default_colors)] for i in range(len(cols))]
 
     if legend_labels is None:
-        legend_labels=cols
+        legend_labels = cols
 
-    labels=df.index.tolist()
-    n_groups=len(labels)
-    n_bars=len(cols)
+    labels = df.index.tolist()
+    n_groups = len(labels)
+    n_bars = len(cols)
+    cluster_width = n_bars * bar_width
 
-    cluster_width=n_bars*bar_width
-
-    group_positions=np.array([
-        i*(cluster_width+group_spacing)+cluster_width/2.0
+    group_positions = np.array([
+        i * (cluster_width + group_spacing) + cluster_width / 2.0
         for i in range(n_groups)
     ])
 
-    edge_margin=x_margin if x_margin is not None else group_spacing/2.0
-
-    axis_min=group_positions[0]-cluster_width/2.0-edge_margin
-    axis_max=group_positions[-1]+cluster_width/2.0+edge_margin
+    edge_margin = x_margin if x_margin is not None else group_spacing / 2.0
+    axis_min = group_positions[0] - cluster_width / 2.0 - edge_margin
+    axis_max = group_positions[-1] + cluster_width / 2.0 + edge_margin
 
     if interval_df is not None:
-        interval_df=interval_df.reindex(df.index)
+        interval_df = interval_df.reindex(df.index)
 
-    def _interval_setting(value,col,idx):
-        if isinstance(value,dict):
-            return value.get(col,None)
-        if isinstance(value,(list,tuple,np.ndarray)):
+    def _setting(value, col, idx):
+        if isinstance(value, dict):
+            return value.get(col, None)
+        if isinstance(value, (list, tuple, np.ndarray)):
             return value[idx]
         return value
 
-    fig,ax=plt.subplots(
-        figsize=figsize,
-        dpi=dpi
-    )
+    fig, ax = plt.subplots(figsize=figsize, dpi=dpi)
+    handles = []
+    rng = np.random.default_rng(raw_points_seed)
 
-    handles=[]
+    for bar_idx, (col, color) in enumerate(zip(cols, colors)):
+        values = pd.to_numeric(df[col], errors="coerce").to_numpy(float)
 
-    for bar_idx,(col,color) in enumerate(
-        zip(cols,colors)
-    ):
-        values=pd.to_numeric(
-            df[col],
-            errors="coerce"
-        ).to_numpy(float)
-
-        offset=(
-            -cluster_width/2.0
-            +bar_idx*bar_width
-            +bar_width/2.0
-        )
-
-        positions=group_positions+offset
+        offset = -cluster_width / 2.0 + bar_idx * bar_width + bar_width / 2.0
+        positions = group_positions + offset
 
         if horizontal:
-            bars=ax.barh(
+            bars = ax.barh(
                 positions,
                 values,
                 color=color,
@@ -4857,9 +7328,8 @@ def plot_bar_grouped_advanced_v2(
                 alpha=alpha,
                 height=bar_width,
             )
-
         else:
-            bars=ax.bar(
+            bars = ax.bar(
                 positions,
                 values,
                 color=color,
@@ -4869,88 +7339,37 @@ def plot_bar_grouped_advanced_v2(
                 width=bar_width,
             )
 
-        handles.append(
-            bars[0]
-        )
+        handles.append(bars[0])
 
-        # ----------------------------------------------------------
-        # Optional confidence intervals
-        # ----------------------------------------------------------
         if interval_df is not None:
-            low_col=f"{col}{interval_low_suffix}"
-            high_col=f"{col}{interval_high_suffix}"
+            low_col = f"{col}{interval_low_suffix}"
+            high_col = f"{col}{interval_high_suffix}"
 
-            if (
-                low_col in interval_df.columns
-                and high_col in interval_df.columns
-            ):
-                low=pd.to_numeric(
-                    interval_df[low_col],
-                    errors="coerce"
-                ).to_numpy(float)
+            if low_col in interval_df.columns and high_col in interval_df.columns:
+                low = pd.to_numeric(interval_df[low_col], errors="coerce").to_numpy(float)
+                high = pd.to_numeric(interval_df[high_col], errors="coerce").to_numpy(float)
 
-                high=pd.to_numeric(
-                    interval_df[high_col],
-                    errors="coerce"
-                ).to_numpy(float)
-
-                valid=(
-                    np.isfinite(values)
-                    & np.isfinite(low)
-                    & np.isfinite(high)
-                )
+                valid = np.isfinite(values) & np.isfinite(low) & np.isfinite(high)
 
                 if np.any(valid):
-                    lower_err=values[valid]-low[valid]
-                    upper_err=high[valid]-values[valid]
+                    lower_err = values[valid] - low[valid]
+                    upper_err = high[valid] - values[valid]
 
-                    if np.any(lower_err<0) or np.any(upper_err<0):
+                    if np.any(lower_err < 0) or np.any(upper_err < 0):
                         raise ValueError(
-                            f"Invalid confidence interval for '{col}': "
-                            "expected ci_low <= value <= ci_high."
+                            f"Invalid confidence interval for '{col}': expected ci_low <= value <= ci_high."
                         )
 
-                    err=np.vstack([
-                        lower_err,
-                        upper_err
-                    ])
+                    err = np.vstack([lower_err, upper_err])
 
-                    ecolor=_interval_setting(
-                        interval_color,
-                        col,
-                        bar_idx
-                    )
-
-                    elw=_interval_setting(
-                        interval_linewidth,
-                        col,
-                        bar_idx
-                    )
-
-                    els=_interval_setting(
-                        interval_linestyle,
-                        col,
-                        bar_idx
-                    )
-
-                    ealpha=_interval_setting(
-                        interval_alpha,
-                        col,
-                        bar_idx
-                    )
-
-                    capthick=(
-                        elw
-                        if interval_capthick is None
-                        else _interval_setting(
-                            interval_capthick,
-                            col,
-                            bar_idx
-                        )
-                    )
+                    ecolor = _setting(interval_color, col, bar_idx)
+                    elw = _setting(interval_linewidth, col, bar_idx)
+                    els = _setting(interval_linestyle, col, bar_idx)
+                    ealpha = _setting(interval_alpha, col, bar_idx)
+                    capthick = elw if interval_capthick is None else _setting(interval_capthick, col, bar_idx)
 
                     if horizontal:
-                        err_container=ax.errorbar(
+                        err_container = ax.errorbar(
                             values[valid],
                             positions[valid],
                             xerr=err,
@@ -4962,9 +7381,8 @@ def plot_bar_grouped_advanced_v2(
                             alpha=ealpha,
                             zorder=interval_zorder,
                         )
-
                     else:
-                        err_container=ax.errorbar(
+                        err_container = ax.errorbar(
                             positions[valid],
                             values[valid],
                             yerr=err,
@@ -4977,194 +7395,123 @@ def plot_bar_grouped_advanced_v2(
                             zorder=interval_zorder,
                         )
 
-                    # errorbar line collections can be styled independently
                     for collection in err_container.lines[2]:
                         collection.set_linestyle(els)
 
+        if raw_points_df is not None:
+            point_facecolor = _setting(raw_points_facecolor, col, bar_idx)
+            point_edgecolor = _setting(raw_points_edgecolor, col, bar_idx)
+            point_edgewidth = _setting(raw_points_edgewidth, col, bar_idx)
+            point_alpha = _setting(raw_points_alpha, col, bar_idx)
+            point_size = _setting(raw_points_size, col, bar_idx)
+
+            for group_idx, label in enumerate(labels):
+                sub = raw_points_df[
+                    (raw_points_df[raw_points_group_col] == label)
+                    & (raw_points_df[raw_points_series_col] == col)
+                ]
+
+                if sub.empty:
+                    continue
+
+                point_vals = pd.to_numeric(sub[raw_points_value_col], errors="coerce").dropna().to_numpy(float)
+                if len(point_vals) == 0:
+                    continue
+
+                center = positions[group_idx]
+                jitter = rng.uniform(-raw_points_jitter * bar_width, raw_points_jitter * bar_width, len(point_vals))
+
+                if horizontal:
+                    ax.scatter(
+                        point_vals,
+                        center + jitter,
+                        s=point_size,
+                        marker=raw_points_marker,
+                        facecolors=point_facecolor,
+                        edgecolors=point_edgecolor,
+                        linewidths=point_edgewidth,
+                        alpha=point_alpha,
+                        zorder=raw_points_zorder,
+                    )
+                else:
+                    ax.scatter(
+                        center + jitter,
+                        point_vals,
+                        s=point_size,
+                        marker=raw_points_marker,
+                        facecolors=point_facecolor,
+                        edgecolors=point_edgecolor,
+                        linewidths=point_edgewidth,
+                        alpha=point_alpha,
+                        zorder=raw_points_zorder,
+                    )
+
     if horizontal:
-        ax.set_ylim(
-            axis_min,
-            axis_max
-        )
-
-        ax.set_yticks(
-            group_positions
-        )
-
-        ax.set_yticklabels(
-            labels,
-            fontsize=ytick_labelsize
-        )
-
+        ax.set_ylim(axis_min, axis_max)
+        ax.set_yticks(group_positions)
+        ax.set_yticklabels(labels, fontsize=ytick_labelsize)
         ax.invert_yaxis()
-
         if xlim is not None:
             ax.set_xlim(xlim)
-
         if ylim is not None:
             ax.set_ylim(ylim)
-
     else:
-        ax.set_xlim(
-            axis_min,
-            axis_max
-        )
-
-        ax.set_xticks(
-            group_positions
-        )
-
-        ax.set_xticklabels(
-            labels,
-            rotation=rotation,
-            ha='center',
-            fontsize=xtick_labelsize
-        )
-
+        ax.set_xlim(axis_min, axis_max)
+        ax.set_xticks(group_positions)
+        ax.set_xticklabels(labels, rotation=rotation, ha='center', fontsize=xtick_labelsize)
         if ylim is not None:
             ax.set_ylim(ylim)
-
         if xlim is not None:
             ax.set_xlim(xlim)
 
-    ax.set_xlabel(
-        xlabel,
-        fontsize=xlabel_fontsize,
-        fontfamily=default_font,
-        labelpad=xlabel_pad
-    )
+    ax.set_xlabel(xlabel, fontsize=xlabel_fontsize, fontfamily=default_font, labelpad=xlabel_pad)
+    ax.set_ylabel(ylabel, fontsize=ylabel_fontsize, fontfamily=default_font, labelpad=ylabel_pad)
 
-    ax.set_ylabel(
-        ylabel,
-        fontsize=ylabel_fontsize,
-        fontfamily=default_font,
-        labelpad=ylabel_pad
-    )
-
-    title_weight='bold' if title_bold else 'normal'
-
-    ax.set_title(
-        title,
-        fontsize=title_fontsize,
-        fontfamily=default_font,
-        fontweight=title_weight
-    )
+    title_weight = 'bold' if title_bold else 'normal'
+    ax.set_title(title, fontsize=title_fontsize, fontfamily=default_font, fontweight=title_weight)
 
     ax.spines['top'].set_visible(False)
     ax.spines['right'].set_visible(False)
+    ax.spines['left'].set_linewidth(axis_linewidth)
+    ax.spines['bottom'].set_linewidth(axis_linewidth)
 
-    ax.spines['left'].set_linewidth(
-        axis_linewidth
-    )
+    ax.tick_params(axis='both', which='major', length=tick_length, width=tick_width, direction=tick_direction, pad=tick_length + 2)
+    ax.tick_params(axis='x', labelsize=xtick_labelsize)
+    ax.tick_params(axis='y', labelsize=ytick_labelsize)
 
-    ax.spines['bottom'].set_linewidth(
-        axis_linewidth
-    )
+    if grid_alpha > 0:
+        grid_axis = 'x' if horizontal else 'y'
+        ax.grid(True, alpha=grid_alpha, linestyle='-', linewidth=0.5, axis=grid_axis, zorder=0)
 
-    ax.tick_params(
-        axis='both',
-        which='major',
-        length=tick_length,
-        width=tick_width,
-        direction=tick_direction,
-        pad=tick_length+2,
-    )
+    for lbl in ax.get_xticklabels() + ax.get_yticklabels():
+        lbl.set_fontfamily(default_font)
 
-    ax.tick_params(
-        axis='x',
-        labelsize=xtick_labelsize
-    )
-
-    ax.tick_params(
-        axis='y',
-        labelsize=ytick_labelsize
-    )
-
-    if grid_alpha>0:
-        grid_axis='x' if horizontal else 'y'
-
-        ax.grid(
-            True,
-            alpha=grid_alpha,
-            linestyle='-',
-            linewidth=0.5,
-            axis=grid_axis,
-            zorder=0
-        )
-
-    for lbl in (
-        ax.get_xticklabels()
-        +ax.get_yticklabels()
-    ):
-        lbl.set_fontfamily(
-            default_font
-        )
-
-    if legend_mode=='integrated':
-        legend_kw=dict(
-            frameon=False,
-            fontsize=legend_fontsize,
-            ncol=legend_ncol
-        )
-
+    if legend_mode == 'integrated':
+        legend_kw = dict(frameon=False, fontsize=legend_fontsize, ncol=legend_ncol)
         if legend_bbox is not None:
-            legend_kw.update(
-                bbox_to_anchor=legend_bbox,
-                loc=legend_loc
-            )
-
+            legend_kw.update(bbox_to_anchor=legend_bbox, loc=legend_loc)
         else:
-            legend_kw.update(
-                loc=legend_loc
-            )
-
-        legend=ax.legend(
-            handles,
-            legend_labels,
-            **legend_kw
-        )
-
+            legend_kw.update(loc=legend_loc)
+        legend = ax.legend(handles, legend_labels, **legend_kw)
         for text in legend.get_texts():
-            text.set_fontfamily(
-                default_font
-            )
+            text.set_fontfamily(default_font)
 
     plt.tight_layout()
 
     if save_path:
-        suffix='_plot' if legend_mode=='separate' else ''
-
-        fig.savefig(
-            f"{save_path}{suffix}.pdf",
-            format='pdf',
-            bbox_inches='tight',
-            dpi=300
-        )
-
-        fig.savefig(
-            f"{save_path}{suffix}.png",
-            format='png',
-            bbox_inches='tight',
-            dpi=300
-        )
+        suffix = '_plot' if legend_mode == 'separate' else ''
+        fig.savefig(f"{save_path}{suffix}.pdf", format='pdf', bbox_inches='tight', dpi=300)
+        fig.savefig(f"{save_path}{suffix}.png", format='png', bbox_inches='tight', dpi=300)
 
     plt.show()
 
-    if legend_mode=='separate':
-        n_items=len(handles)
-
-        fig_legend=plt.figure(
-            figsize=(
-                legend_handle_size*2,
-                n_items*0.4*legend_handle_size
-            ),
-            dpi=dpi,
-        )
-
-        ax_legend=fig_legend.add_subplot(111)
+    if legend_mode == 'separate':
+        n_items = len(handles)
+        fig_legend = plt.figure(figsize=(legend_handle_size * 2, n_items * 0.4 * legend_handle_size), dpi=dpi)
+        ax_legend = fig_legend.add_subplot(111)
         ax_legend.axis('off')
 
-        legend=ax_legend.legend(
+        legend = ax_legend.legend(
             handles,
             legend_labels,
             loc='center',
@@ -5174,26 +7521,13 @@ def plot_bar_grouped_advanced_v2(
         )
 
         for text in legend.get_texts():
-            text.set_fontfamily(
-                default_font
-            )
+            text.set_fontfamily(default_font)
 
         plt.tight_layout()
 
         if save_path:
-            fig_legend.savefig(
-                f"{save_path}_legend.pdf",
-                format='pdf',
-                bbox_inches='tight',
-                dpi=300
-            )
-
-            fig_legend.savefig(
-                f"{save_path}_legend.png",
-                format='png',
-                bbox_inches='tight',
-                dpi=300
-            )
+            fig_legend.savefig(f"{save_path}_legend.pdf", format='pdf', bbox_inches='tight', dpi=300)
+            fig_legend.savefig(f"{save_path}_legend.png", format='png', bbox_inches='tight', dpi=300)
 
         plt.show()
 
@@ -6198,6 +8532,741 @@ def plot_grouped_boxplots(
                 fontsize=pval_fontsize,
                 fontfamily=default_font,
                 color=pval_color,
+                clip_on=False,
+                zorder=10,
+            )
+
+    for lbl in ax.get_xticklabels() + ax.get_yticklabels():
+        lbl.set_fontfamily(default_font)
+
+    handles = []
+    labels_list = []
+
+    if legend is not None:
+        for lbl_text, color in legend.items():
+            handles.append(
+                mpatches.Patch(
+                    facecolor=color,
+                    edgecolor=box_outline_color,
+                    linewidth=box_outline_width,
+                    alpha=box_patch_alpha,
+                )
+            )
+            labels_list.append(lbl_text)
+
+    for y_val, style, col_name in hline_entries:
+        handles.append(
+            Line2D(
+                [0],
+                [0],
+                color=style.get('color', 'gray'),
+                linestyle=style.get('linestyle', '--'),
+                linewidth=style.get('linewidth', 1.5) * params['legend_handle_size'],
+                alpha=style.get('alpha', 1.0),
+            )
+        )
+        labels_list.append(style.get('label', col_name))
+
+    if hline_y is not None and hline_label is not None and hline_in_legend:
+        handles.append(
+            Line2D(
+                [0],
+                [0],
+                color=hline_color,
+                linestyle=hline_style,
+                linewidth=hline_width * params['legend_handle_size'],
+            )
+        )
+        labels_list.append(hline_label)
+
+    if legend_mode == 'integrated' and handles:
+        bbox = legend_bbox if legend_bbox is not None else (0.5, -0.08)
+        leg = fig.legend(
+            handles,
+            labels_list,
+            loc=legend_loc,
+            bbox_to_anchor=bbox,
+            ncol=legend_ncol,
+            frameon=False,
+            fontsize=params['legend_fontsize'],
+        )
+        for text in leg.get_texts():
+            text.set_fontfamily(default_font)
+
+    plt.tight_layout()
+
+    if save_path:
+        suffix = '_plot' if legend_mode == 'separate' else ''
+        fig.savefig(
+            f"{save_path}{suffix}.pdf",
+            format='pdf',
+            bbox_inches='tight',
+            dpi=300,
+        )
+        fig.savefig(
+            f"{save_path}{suffix}.png",
+            format='png',
+            bbox_inches='tight',
+            dpi=300,
+        )
+
+    plt.show()
+
+    if legend_mode == 'separate' and handles:
+        n_items = len(handles)
+        fig_legend = plt.figure(
+            figsize=(
+                params['legend_handle_size'] * 2,
+                n_items * 0.4 * params['legend_handle_size'],
+            ),
+            dpi=params['dpi'],
+        )
+        ax_legend = fig_legend.add_subplot(111)
+        ax_legend.axis('off')
+
+        leg = ax_legend.legend(
+            handles,
+            labels_list,
+            loc='center',
+            frameon=False,
+            fontsize=params['legend_fontsize'],
+            ncol=legend_ncol,
+        )
+        for text in leg.get_texts():
+            text.set_fontfamily(default_font)
+
+        plt.tight_layout()
+
+        if save_path:
+            fig_legend.savefig(
+                f"{save_path}_legend.pdf",
+                format='pdf',
+                bbox_inches='tight',
+                dpi=300,
+            )
+            fig_legend.savefig(
+                f"{save_path}_legend.png",
+                format='png',
+                dpi=300,
+            )
+
+        plt.show()
+
+    if compute_pvalues:
+
+        all_pairs = []
+        for tick_label, group_value in groups.items():
+            all_pairs.extend(_normalize_group(group_value))
+
+        seen = set()
+        unique_pairs = []
+        for df_g, col in all_pairs:
+            if col not in seen:
+                seen.add(col)
+                unique_pairs.append((df_g, col))
+
+        col_names = [col for _, col in unique_pairs]
+        n = len(col_names)
+        pval_matrix = np.full((n, n), np.nan)
+
+        for i in range(n):
+            df_i, col_i = unique_pairs[i]
+            for j in range(n):
+                if i == j:
+                    pval_matrix[i, j] = 1.0
+                    continue
+                if not np.isnan(pval_matrix[j, i]):
+                    pval_matrix[i, j] = pval_matrix[j, i]
+                    continue
+
+                df_j, col_j = unique_pairs[j]
+
+                if (
+                    cluster_col is not None
+                    and cluster_col in df_i.columns
+                    and cluster_col in df_j.columns
+                ):
+                    merged = pd.merge(
+                        df_i[[cluster_col, col_i]].dropna(),
+                        df_j[[cluster_col, col_j]].dropna(),
+                        on=cluster_col,
+                        how='inner',
+                    )
+                    vals_i = merged[col_i].values
+                    vals_j = merged[col_j].values
+                else:
+                    vals_i = df_i[col_i].dropna().values
+                    vals_j = df_j[col_j].dropna().values
+
+                min_len = min(len(vals_i), len(vals_j))
+                if min_len < 2:
+                    pval_matrix[i, j] = np.nan
+                    continue
+
+                vals_i = vals_i[:min_len]
+                vals_j = vals_j[:min_len]
+
+                try:
+                    if pvalue_test == 'wilcoxon':
+                        diff = vals_i - vals_j
+                        if np.all(diff == 0):
+                            pval_matrix[i, j] = 1.0
+                        else:
+                            _, p = wilcoxon(vals_i, vals_j)
+                            pval_matrix[i, j] = p
+                    elif pvalue_test == 'mannwhitneyu':
+                        _, p = mannwhitneyu(vals_i, vals_j, alternative='two-sided')
+                        pval_matrix[i, j] = p
+                    else:
+                        pval_matrix[i, j] = np.nan
+                except Exception:
+                    pval_matrix[i, j] = np.nan
+
+        pval_df_out = pd.DataFrame(pval_matrix, index=col_names, columns=col_names)
+        return pval_df_out
+
+    return None
+
+def plot_grouped_boxplots_v2(
+    groups,
+    colors=None,
+    legend=None,
+    plot_params=None,
+    ylim=None,
+    grid_alpha=0.0,
+    default_font='Nimbus Sans',
+    box_width=0.6,
+    group_spacing=1.0,
+    box_spacing=0.05,
+    box_outline_color='black',
+    box_outline_width=1.0,
+    box_flier_marker='o',
+    box_flier_size=3,
+    box_flier_color=None,
+    box_flier_alpha=0.6,
+    box_flier_edge_width=0,
+    box_median_color='black',
+    box_median_width=1.5,
+    box_whisker_style='-',
+    box_whisker_width=1.0,
+    box_notch=False,
+    box_patch_alpha=0.9,
+    sort_by=None,
+    sort_ascending=False,
+    hline_y=None,
+    hline_label=None,
+    hline_color='gray',
+    hline_width=1.0,
+    hline_style=':',
+    hline_text=None,
+    hline_text_position='above',
+    hline_text_color=None,
+    hline_text_fontsize=10,
+    hline_text_offset=0.01,
+    hline_text_x_offset=0.05,
+    hline_in_legend=True,
+    reference_hlines=None,
+    legend_mode='integrated',
+    legend_loc='lower center',
+    legend_bbox=None,
+    legend_ncol=None,
+    save_path=None,
+    compute_pvalues=False,
+    pvalue_test='wilcoxon',
+    cluster_col=None,
+
+    # New p-value annotation options
+    pval_df=None,
+    pval_ref_col=None,
+    pval_ref_stars_only=True,
+    pval_format='stars',
+    pval_fontsize=8,
+    pval_color='black',
+    pval_star_y=None,
+    pval_star_y_frac=0.985,
+    pval_star_text_offset=0.0,
+
+    # P-value text formatting / placement options (v2)
+    pval_sig_figs=3,
+    pval_number_style='auto',
+    pval_rotation=0,
+    pval_ha='center',
+    pval_rotation_mode='default',
+    pval_in_xticks=False,
+    pval_show_top=True,
+):
+    matplotlib.rcParams['font.family'] = 'sans-serif'
+    matplotlib.rcParams['font.sans-serif'] = ['Nimbus Sans', 'Nimbus Sans L', 'Arial', 'Helvetica']
+    matplotlib.rcParams['pdf.fonttype'] = 42
+
+    default_params = {
+        'title': '',
+        'title_fontsize': 14,
+        'title_bold': True,
+        'xlabel': '',
+        'ylabel': '',
+        'xlabel_fontsize': 12,
+        'ylabel_fontsize': 12,
+        'figsize': (10, 6),
+        'dpi': 100,
+        'legend_fontsize': 10,
+        'legend_cols': 1,
+        'legend_handle_size': 1.0,
+        'axis_linewidth': 0.8,
+        'tick_length': 4.0,
+        'xlabel_pad': 4.0,
+        'ylabel_pad': 4.0,
+        'xtick_labelsize': 10,
+        'ytick_labelsize': 10,
+        'xtick_rotation': 0,
+        'title_y': None,
+        'title_pad': 6.0,
+
+    }
+    if plot_params is not None:
+        default_params.update(plot_params)
+    params = default_params
+
+    if legend_ncol is None:
+        legend_ncol = params['legend_cols']
+
+    if reference_hlines is None:
+        reference_hlines = {}
+
+    hline_col_set = set(reference_hlines.keys())
+
+    def _normalize_group(group_value):
+        """
+        Normalize group value to a list of (df, col) pairs.
+        Accepts:
+          - (df, col1, col2, ...)           single tuple
+          - [(df1, col1), (df2, col2, ...)] list of tuples
+        Returns: [(df, col), (df, col), ...
+        """
+        if isinstance(group_value, list):
+            tuples = group_value
+        else:
+            tuples = [group_value]
+        pairs = []
+        for t in tuples:
+            df_g = t[0]
+            cols = t[1:]
+            for c in cols:
+                pairs.append((df_g, c))
+        return pairs
+
+    def _pval_to_stars(p):
+        if isinstance(p, str):
+            p_str = p.strip()
+            if p_str in {'ns', '*', '**', '***', '****'}:
+                return p_str
+            try:
+                p = float(p_str)
+            except ValueError:
+                return p_str
+
+        if pd.isna(p):
+            return None
+
+        p = float(p)
+
+        if p <= 1e-4:
+            return '****'
+        elif p <= 1e-3:
+            return '***'
+        elif p <= 1e-2:
+            return '**'
+        elif p <= 0.05:
+            return '*'
+        else:
+            return 'ns'
+
+    def _format_pval(p):
+        """
+        Format a p-value to `pval_sig_figs` significant figures.
+
+        pval_number_style:
+          - 'auto' -> decimal for p >= 1e-3 (0.0366, 0.00397),
+                      scientific below (4.35e-4)
+          - 'sci'  -> decimal only when the first digit after the decimal
+                      point is nonzero (0.645), scientific otherwise
+                      (0.0352 -> 3.52e-2)
+        Exponents are written without '+' or leading zeros (3.96e-5).
+        Non-numeric strings are returned unchanged.
+        """
+        if isinstance(p, str):
+            try:
+                p = float(p.strip())
+            except ValueError:
+                return p
+
+        if pd.isna(p):
+            return None
+
+        p = float(p)
+        n_sig = max(int(pval_sig_figs), 1)
+
+        # Round first, so the exponent reflects the rounded value
+        # (e.g. 0.0009996 -> 1.00e-3, not 9.996e-4).
+        mantissa, exp = f"{p:.{n_sig - 1}e}".split('e')
+        exp = int(exp)
+
+        sci_min_exp = -1 if pval_number_style == 'sci' else -3
+
+        if p == 0 or exp >= sci_min_exp:
+            decimals = max(n_sig - 1 - exp, 0)
+            return f"{p:.{decimals}f}"
+
+        return f"{mantissa}e{exp}"
+
+    def _lookup_symmetric_pval(pval_table, col_a, col_b):
+        if pval_table is None:
+            return None
+
+        if col_a in pval_table.index and col_b in pval_table.columns:
+            return pval_table.loc[col_a, col_b]
+        elif col_b in pval_table.index and col_a in pval_table.columns:
+            return pval_table.loc[col_b, col_a]
+
+        return None
+
+    all_cols = set()
+    for tick_label, group_value in groups.items():
+        for df_g, col in _normalize_group(group_value):
+            all_cols.add(col)
+
+    default_colors = [
+        '#1f77b4', '#d62728', '#2ca02c', '#ff7f0e', '#9467bd',
+        '#8c564b', '#e377c2', '#7f7f7f', '#bcbd22', '#17becf',
+    ]
+    if colors is None:
+        colors = {}
+        for i, col in enumerate(sorted(all_cols)):
+            colors[col] = default_colors[i % len(default_colors)]
+
+    hline_entries = []
+    hline_vals_accum = {}
+    for tick_label, group_value in groups.items():
+        for df_g, col in _normalize_group(group_value):
+            if col in hline_col_set and col in df_g.columns:
+                if col not in hline_vals_accum:
+                    hline_vals_accum[col] = []
+                hline_vals_accum[col].extend(df_g[col].dropna().values.tolist())
+
+    for col_name, vals in hline_vals_accum.items():
+        if vals:
+            style = reference_hlines[col_name]
+            agg = style.get('agg', 'mean')
+            if agg == 'median':
+                y_val = np.median(vals)
+            else:
+                y_val = np.mean(vals)
+            hline_entries.append((y_val, style, col_name))
+
+    filtered_groups = {}
+    for tick_label, group_value in groups.items():
+        pairs = [
+            (df_g, col)
+            for df_g, col in _normalize_group(group_value)
+            if col not in hline_col_set
+        ]
+        if pairs:
+            filtered_groups[tick_label] = pairs
+
+    if sort_by is not None:
+        def _group_stat(pairs):
+            vals = []
+            for df_g, col in pairs:
+                if col in df_g.columns:
+                    vals.extend(df_g[col].dropna().values.tolist())
+            if not vals:
+                return np.nan
+            return np.median(vals) if sort_by == 'median' else np.mean(vals)
+
+        def _sort_key(item):
+            stat = _group_stat(item[1])
+            if np.isnan(stat):
+                return np.inf if sort_ascending else -np.inf
+            return stat
+
+        filtered_groups = dict(
+            sorted(
+                filtered_groups.items(),
+                key=_sort_key,
+                reverse=not sort_ascending,
+            )
+        )
+
+    max_cols = max(len(pairs) for pairs in filtered_groups.values()) if filtered_groups else 1
+    n_groups = len(filtered_groups)
+
+    fig, ax = plt.subplots(figsize=params['figsize'], dpi=params['dpi'])
+
+    group_width = max_cols * box_width + (max_cols - 1) * box_spacing
+    group_centers = np.arange(n_groups) * (group_width + group_spacing)
+
+    tick_labels = []
+
+    # Store box centers for later p-value star annotation.
+    plotted_positions = {}
+    plotted_upper_whiskers = {}
+
+    def _upper_boxplot_whisker(vals):
+        vals = np.asarray(vals, dtype=float)
+        vals = vals[~np.isnan(vals)]
+        if len(vals) == 0:
+            return np.nan
+
+        q1, q3 = np.percentile(vals, [25, 75])
+        iqr = q3 - q1
+        upper_limit = q3 + 1.5 * iqr
+        valid = vals[vals <= upper_limit]
+
+        if len(valid) == 0:
+            return np.max(vals)
+
+        return np.max(valid)
+
+    for gi, (tick_label, pairs) in enumerate(filtered_groups.items()):
+        tick_labels.append(tick_label)
+        n_cols = len(pairs)
+
+        total_box_width = n_cols * box_width + (n_cols - 1) * box_spacing
+        start = group_centers[gi] - total_box_width / 2 + box_width / 2
+
+        for ci, (df_g, col) in enumerate(pairs):
+            if col not in df_g.columns:
+                continue
+            vals = df_g[col].dropna().values.tolist()
+            if not vals:
+                continue
+
+            x_pos = start + ci * (box_width + box_spacing)
+            color = colors.get(col, default_colors[0])
+            flier_c = box_flier_color if box_flier_color is not None else color
+
+            plotted_positions[(tick_label, col)] = x_pos
+            plotted_upper_whiskers[(tick_label, col)] = _upper_boxplot_whisker(vals)
+
+            bp = ax.boxplot(
+                [vals],
+                positions=[x_pos],
+                widths=box_width * 0.9,
+                patch_artist=True,
+                notch=box_notch,
+                manage_ticks=False,
+                zorder=2,
+                flierprops=dict(
+                    marker=box_flier_marker,
+                    markersize=box_flier_size,
+                    markerfacecolor=flier_c,
+                    markeredgecolor=flier_c,
+                    markeredgewidth=box_flier_edge_width,
+                    alpha=box_flier_alpha,
+                ),
+                medianprops=dict(
+                    color=box_median_color,
+                    linewidth=box_median_width,
+                ),
+                whiskerprops=dict(
+                    color=box_outline_color,
+                    linewidth=box_whisker_width,
+                    linestyle=box_whisker_style,
+                ),
+                capprops=dict(
+                    color='none',
+                    linewidth=0,
+                ),
+                boxprops=dict(
+                    facecolor=color,
+                    edgecolor=box_outline_color,
+                    linewidth=box_outline_width,
+                    alpha=box_patch_alpha,
+                ),
+            )
+
+    for y_val, style, col_name in hline_entries:
+        ax.axhline(
+            y=y_val,
+            color=style.get('color', 'gray'),
+            linestyle=style.get('linestyle', '--'),
+            linewidth=style.get('linewidth', 1.5),
+            alpha=style.get('alpha', 1.0),
+            zorder=3,
+        )
+
+    if hline_y is not None:
+        line_label = hline_label if hline_in_legend else None
+        ax.axhline(
+            y=hline_y,
+            color=hline_color,
+            linestyle=hline_style,
+            linewidth=hline_width,
+            label=line_label,
+            zorder=3,
+        )
+
+        if hline_text is not None:
+            text_color = hline_text_color if hline_text_color is not None else hline_color
+            if n_groups > 1:
+                x_range = group_centers[-1] - group_centers[0]
+            else:
+                x_range = 1
+            text_x = group_centers[0] + (x_range * hline_text_x_offset)
+            if hline_text_position == 'above':
+                text_y = hline_y + hline_text_offset
+                va = 'bottom'
+            else:
+                text_y = hline_y - hline_text_offset
+                va = 'top'
+            ax.text(
+                text_x,
+                text_y,
+                hline_text,
+                color=text_color,
+                fontsize=hline_text_fontsize,
+                fontfamily=default_font,
+                va=va,
+                ha='left',
+                zorder=3,
+            )
+
+    # Optionally append p-values (vs. pval_ref_col) to the x tick labels,
+    # e.g. "MUNIS (5.23e-4)". The reference group keeps its plain label.
+    if pval_in_xticks and pval_df is not None and pval_ref_col is not None:
+        xtick_texts = []
+        for tick_label in tick_labels:
+            pval_strs = []
+            for df_g, col in filtered_groups[tick_label]:
+                if col == pval_ref_col:
+                    continue
+                if (tick_label, col) not in plotted_positions:
+                    continue
+                pval_value = _lookup_symmetric_pval(pval_df, pval_ref_col, col)
+                if pval_value is None:
+                    continue
+                pval_text = _format_pval(pval_value)
+                if pval_text is None or str(pval_text) == '':
+                    continue
+                pval_strs.append(str(pval_text))
+            if pval_strs:
+                xtick_texts.append(f"{tick_label} ({', '.join(pval_strs)})")
+            else:
+                xtick_texts.append(tick_label)
+    else:
+        xtick_texts = tick_labels
+
+    ax.set_xticks(group_centers)
+    ax.set_xticklabels(
+        xtick_texts,
+        rotation=params['xtick_rotation'],
+        ha='right' if params['xtick_rotation'] != 0 else 'center',
+    )
+
+    ax.set_xlabel(
+        params['xlabel'],
+        fontsize=params['xlabel_fontsize'],
+        fontfamily=default_font,
+        labelpad=params['xlabel_pad'],
+    )
+    ax.set_ylabel(
+        params['ylabel'],
+        fontsize=params['ylabel_fontsize'],
+        fontfamily=default_font,
+        labelpad=params['ylabel_pad'],
+    )
+
+    title_weight = 'bold' if params['title_bold'] else 'normal'
+    ax.set_title(
+        params['title'],
+        fontsize=params['title_fontsize'],
+        fontfamily=default_font,
+        fontweight=title_weight,
+        y=params.get('title_y', None),
+        pad=params.get('title_pad', 6.0),
+
+    )
+
+    ax.spines['top'].set_visible(False)
+    ax.spines['right'].set_visible(False)
+    ax.spines['left'].set_linewidth(params['axis_linewidth'])
+    ax.spines['bottom'].set_linewidth(params['axis_linewidth'])
+
+    ax.tick_params(
+        axis='both',
+        which='major',
+        length=params['tick_length'],
+        width=params['axis_linewidth'],
+        direction='out',
+        pad=params['tick_length'] + 2,
+    )
+    ax.tick_params(axis='x', labelsize=params['xtick_labelsize'])
+    ax.tick_params(axis='y', labelsize=params['ytick_labelsize'])
+
+    if ylim is not None:
+        ax.set_ylim(ylim)
+
+    if grid_alpha > 0:
+        ax.grid(
+            True,
+            alpha=grid_alpha,
+            linestyle='-',
+            linewidth=0.5,
+            axis='y',
+            zorder=0,
+        )
+
+    # Reference-column p-value star annotation.
+    if (
+        pval_df is not None
+        and pval_ref_col is not None
+        and pval_ref_stars_only
+        and pval_show_top
+        and len(plotted_positions) > 0
+    ):
+        y_low, y_high = ax.get_ylim()
+
+        if pval_star_y is None:
+            star_y_base = y_low + (y_high - y_low) * pval_star_y_frac
+        else:
+            star_y_base = pval_star_y
+
+        star_y = star_y_base + pval_star_text_offset
+
+        for (tick_label, col), x_pos in plotted_positions.items():
+            if col == pval_ref_col:
+                continue
+
+            pval_value = _lookup_symmetric_pval(pval_df, pval_ref_col, col)
+
+            if pval_value is None:
+                continue
+            if pd.isna(pval_value):
+                continue
+
+            if pval_format == 'stars':
+                pval_text = _pval_to_stars(pval_value)
+            elif pval_format == 'value':
+                pval_text = _format_pval(pval_value)
+            else:
+                pval_text = str(pval_value)
+
+            if pval_text is None:
+                continue
+            if str(pval_text) == '':
+                continue
+
+            ax.text(
+                x_pos,
+                star_y,
+                str(pval_text),
+                ha=pval_ha,
+                va='bottom',
+                fontsize=pval_fontsize,
+                fontfamily=default_font,
+                color=pval_color,
+                rotation=pval_rotation,
+                rotation_mode=pval_rotation_mode,
                 clip_on=False,
                 zorder=10,
             )
@@ -7590,40 +10659,106 @@ def compute_pwm_bits(peptides):
     return pwm
 
 
-def plot_pwm_logo_single(
-    df,
-    peptide_col,
-    *,
-    figsize=(6, 3),
-    dpi=150,
-    default_font='Nimbus Sans',
-    title=None,
-    title_fontsize=9,
-    title_bold=True,
-    show_n_in_title=True,
-    ylabel='Bits',
-    xlabel='Position',
-    xlabel_fontsize=8,
-    ylabel_fontsize=8,
-    xlabel_pad=4.0,
-    ylabel_pad=4.0,
-    xtick_labelsize=7,
-    ytick_labelsize=7,
-    color_scheme=None,
-    vpad=0.05,
-    logo_width=0.9,
-    highlight_cysteine=False,
-    cysteine_color='#ff7f00',
-    non_cysteine_color='#999999',
-    ylim=None,
-    spine_width=0.8,
-    remove_top_right_spines=True,
-    tick_length=None,
-    tick_width=None,
-    tick_direction='out',
-    square_aspect=False,
-    save_path=None,
-):
+# def plot_pwm_logo_single(
+#     df,
+#     peptide_col,
+#     *,
+#     figsize=(6, 3),
+#     dpi=150,
+#     default_font='Nimbus Sans',
+#     title=None,
+#     title_fontsize=9,
+#     title_bold=True,
+#     show_n_in_title=True,
+#     ylabel='Bits',
+#     xlabel='Position',
+#     xlabel_fontsize=8,
+#     ylabel_fontsize=8,
+#     xlabel_pad=4.0,
+#     ylabel_pad=4.0,
+#     xtick_labelsize=7,
+#     ytick_labelsize=7,
+#     color_scheme=None,
+#     vpad=0.05,
+#     logo_width=0.9,
+#     highlight_cysteine=False,
+#     cysteine_color='#ff7f00',
+#     non_cysteine_color='#999999',
+#     ylim=None,
+#     spine_width=0.8,
+#     remove_top_right_spines=True,
+#     tick_length=None,
+#     tick_width=None,
+#     tick_direction='out',
+#     square_aspect=False,
+#     save_path=None,
+# ):
+#     matplotlib.rcParams['font.family'] = 'sans-serif'
+#     matplotlib.rcParams['font.sans-serif'] = ['Nimbus Sans', 'Nimbus Sans L', 'Arial', 'Helvetica']
+#     matplotlib.rcParams['pdf.fonttype'] = 42
+
+#     if highlight_cysteine:
+#         aa_list = list('ACDEFGHIKLMNPQRSTVWY')
+#         cs = {aa: non_cysteine_color for aa in aa_list}
+#         cs['C'] = cysteine_color
+#     elif color_scheme is not None:
+#         cs = color_scheme
+#     else:
+#         cs = STANDARD_COLOR_SCHEME
+
+#     ylim_final = ylim if ylim is not None else (0, np.log2(20))
+
+#     peptides = df[peptide_col].dropna().tolist()
+#     n = len(peptides)
+
+#     fig, ax = plt.subplots(figsize=figsize, dpi=dpi)
+
+#     pwm = compute_pwm_bits(peptides)
+
+#     logo = logomaker.Logo(pwm, ax=ax, color_scheme=cs, vpad=vpad, width=logo_width)
+
+#     logo.style_spines(visible=False)
+#     logo.style_spines(spines=['left', 'bottom'], visible=True, linewidth=spine_width)
+#     if not remove_top_right_spines:
+#         logo.style_spines(spines=['top', 'right'], visible=True, linewidth=spine_width)
+
+#     ax.set_ylim(ylim_final)
+#     ax.set_ylabel(ylabel, fontsize=ylabel_fontsize, fontfamily=default_font, labelpad=ylabel_pad)
+#     ax.set_xlabel(xlabel, fontsize=xlabel_fontsize, fontfamily=default_font, labelpad=xlabel_pad)
+
+#     ax.set_xticks(range(len(pwm)))
+#     ax.set_xticklabels(range(1, len(pwm) + 1))
+
+#     tick_kw = {'direction': tick_direction}
+#     if tick_length is not None:
+#         tick_kw['length'] = tick_length
+#     if tick_width is not None:
+#         tick_kw['width'] = tick_width
+#     ax.tick_params(axis='both', which='major', **tick_kw)
+#     ax.tick_params(axis='x', labelsize=xtick_labelsize)
+#     ax.tick_params(axis='y', labelsize=ytick_labelsize)
+
+#     for lbl in ax.get_xticklabels() + ax.get_yticklabels():
+#         lbl.set_fontfamily(default_font)
+
+#     if title is not None:
+#         title_weight = 'bold' if title_bold else 'normal'
+#         title_text = f'{title} (n={n})' if show_n_in_title else title
+#         ax.set_title(title_text, fontsize=title_fontsize,
+#                      fontfamily=default_font, fontweight=title_weight)
+
+#     if square_aspect:
+#         ax.set_box_aspect(1)
+
+#     plt.tight_layout()
+
+#     if save_path:
+#         fig.savefig(f"{save_path}.pdf", format='pdf', bbox_inches='tight', dpi=300)
+#         fig.savefig(f"{save_path}.png", format='png', bbox_inches='tight', dpi=300)
+
+#     plt.show()
+
+def plot_pwm_logo_single(df, peptide_col, *, figsize=(6, 3), dpi=150, default_font='Nimbus Sans', title=None, title_fontsize=9, title_bold=True, show_n_in_title=True, ylabel='Bits', xlabel='Position', xlabel_fontsize=8, ylabel_fontsize=8, xlabel_pad=4.0, ylabel_pad=4.0, xtick_labelsize=7, ytick_labelsize=7, color_scheme=None, vpad=0.05, logo_width=0.9, highlight_cysteine=False, cysteine_color='#ff7f00', non_cysteine_color='#999999', ylim=None, spine_width=0.8, remove_top_right_spines=True, tick_length=None, tick_width=None, tick_direction='out', square_aspect=False, save_path=None, source_wide=False, save_source_data=True):
     matplotlib.rcParams['font.family'] = 'sans-serif'
     matplotlib.rcParams['font.sans-serif'] = ['Nimbus Sans', 'Nimbus Sans L', 'Arial', 'Helvetica']
     matplotlib.rcParams['pdf.fonttype'] = 42
@@ -7675,8 +10810,7 @@ def plot_pwm_logo_single(
     if title is not None:
         title_weight = 'bold' if title_bold else 'normal'
         title_text = f'{title} (n={n})' if show_n_in_title else title
-        ax.set_title(title_text, fontsize=title_fontsize,
-                     fontfamily=default_font, fontweight=title_weight)
+        ax.set_title(title_text, fontsize=title_fontsize, fontfamily=default_font, fontweight=title_weight)
 
     if square_aspect:
         ax.set_box_aspect(1)
@@ -7688,6 +10822,22 @@ def plot_pwm_logo_single(
         fig.savefig(f"{save_path}.png", format='png', bbox_inches='tight', dpi=300)
 
     plt.show()
+
+    wide = pd.DataFrame(pwm).reset_index(drop=True)
+    wide.insert(0, 'position', np.arange(1, len(wide) + 1))
+    if source_wide:
+        source = wide.copy()
+        source['total_bits'] = source.drop(columns='position').sum(axis=1)
+    else:
+        source = wide.melt(id_vars='position', var_name='amino_acid', value_name='bits')
+        source = source.sort_values(['position', 'amino_acid']).reset_index(drop=True)
+    source.insert(0, 'panel', title if title is not None else '')
+    source.insert(1, 'n_peptides', n)
+
+    if save_path and save_source_data:
+        source.to_csv(f"{save_path}_source_data.csv", index=False)
+
+    return source
 
 def plot_pwm_logo_grid_v2_multi_df(
     df_tuples,
@@ -7838,49 +10988,338 @@ import matplotlib.pyplot as plt
 import logomaker
 
 
-def plot_pwm_logo_grid_seed_averaged(
-    holec_train_df,
-    background_df,
-    ms_train_df,
-    ft_score_cols,
-    pepcl_score_cols,
-    alleles,
-    allele_col,
-    peptide_col="peptide",
-    top_n=2000,
-    *,
-    aa_alphabet="ACDEFGHIKLMNPQRSTVWY",
-    require_matching_seeds=True,
-    figsize_per_cell=(6, 3),
-    dpi=150,
-    default_font='Nimbus Sans',
-    title=None,
-    title_fontsize=9,
-    title_bold=True,
-    show_n_in_title=True,
-    ylabel='Bits',
-    xlabel='Position',
-    xlabel_fontsize=8,
-    ylabel_fontsize=8,
-    xlabel_pad=4.0,
-    ylabel_pad=4.0,
-    xtick_labelsize=7,
-    ytick_labelsize=7,
-    color_scheme=None,
-    vpad=0.05,
-    logo_width=0.9,
-    highlight_cysteine=False,
-    cysteine_color='#ff7f00',
-    non_cysteine_color='#999999',
-    ylim=None,
-    spine_width=0.8,
-    remove_top_right_spines=True,
-    tick_length=None,
-    tick_width=None,
-    tick_direction='out',
-    square_aspect=False,
-    save_path=None,
-):
+# def plot_pwm_logo_grid_seed_averaged(
+#     holec_train_df,
+#     background_df,
+#     ms_train_df,
+#     ft_score_cols,
+#     pepcl_score_cols,
+#     alleles,
+#     allele_col,
+#     peptide_col="peptide",
+#     top_n=2000,
+#     *,
+#     aa_alphabet="ACDEFGHIKLMNPQRSTVWY",
+#     require_matching_seeds=True,
+#     figsize_per_cell=(6, 3),
+#     dpi=150,
+#     default_font='Nimbus Sans',
+#     title=None,
+#     title_fontsize=9,
+#     title_bold=True,
+#     show_n_in_title=True,
+#     ylabel='Bits',
+#     xlabel='Position',
+#     xlabel_fontsize=8,
+#     ylabel_fontsize=8,
+#     xlabel_pad=4.0,
+#     ylabel_pad=4.0,
+#     xtick_labelsize=7,
+#     ytick_labelsize=7,
+#     color_scheme=None,
+#     vpad=0.05,
+#     logo_width=0.9,
+#     highlight_cysteine=False,
+#     cysteine_color='#ff7f00',
+#     non_cysteine_color='#999999',
+#     ylim=None,
+#     spine_width=0.8,
+#     remove_top_right_spines=True,
+#     tick_length=None,
+#     tick_width=None,
+#     tick_direction='out',
+#     square_aspect=False,
+#     save_path=None,
+# ):
+#     """
+#     Plot a 4-row PWM logo grid:
+
+#         row 1: Holec training positives
+#         row 2: FT top-N motif averaged across seed replicates
+#         row 3: PepCL top-N motif averaged across seed replicates
+#         row 4: MS training positives
+
+#     FT/PepCL averaging:
+#         1. select top-N peptides independently for each seed/model
+#         2. compute position-specific amino-acid frequencies per seed
+#         3. average frequency matrices equally across seeds
+#         4. convert the mean frequency matrix to information-content bits
+
+#     Thus model scores themselves are never averaged/ensembled.
+#     """
+
+#     matplotlib.rcParams['font.family']='sans-serif'
+#     matplotlib.rcParams['font.sans-serif']=['Nimbus Sans','Nimbus Sans L','Arial','Helvetica']
+#     matplotlib.rcParams['pdf.fonttype']=42
+
+#     # ------------------------------------------------------------------
+#     # Validate score columns and, where possible, matched seed sets
+#     # ------------------------------------------------------------------
+#     ft_score_cols=list(ft_score_cols)
+#     pepcl_score_cols=list(pepcl_score_cols)
+
+#     missing_ft=[c for c in ft_score_cols if c not in background_df.columns]
+#     missing_pepcl=[c for c in pepcl_score_cols if c not in background_df.columns]
+#     if missing_ft:
+#         raise ValueError(f"Missing FT score columns: {missing_ft}")
+#     if missing_pepcl:
+#         raise ValueError(f"Missing PepCL score columns: {missing_pepcl}")
+
+#     def _seed_map(cols):
+#         out={}
+#         for col in cols:
+#             m=re.search(r"_seed_(\d+)(?:_|$)",str(col))
+#             if m is not None:
+#                 seed=int(m.group(1))
+#                 if seed in out:
+#                     raise ValueError(f"Duplicate seed {seed} found in score columns.")
+#                 out[seed]=col
+#         return out
+
+#     ft_seed_map=_seed_map(ft_score_cols)
+#     pepcl_seed_map=_seed_map(pepcl_score_cols)
+
+#     if require_matching_seeds and ft_seed_map and pepcl_seed_map:
+#         if set(ft_seed_map)!=set(pepcl_seed_map):
+#             raise ValueError(
+#                 f"FT/PepCL seed sets do not match.\n"
+#                 f"FT only: {sorted(set(ft_seed_map)-set(pepcl_seed_map))}\n"
+#                 f"PepCL only: {sorted(set(pepcl_seed_map)-set(ft_seed_map))}"
+#             )
+#         seeds=sorted(ft_seed_map)
+#         ft_score_cols=[ft_seed_map[s] for s in seeds]
+#         pepcl_score_cols=[pepcl_seed_map[s] for s in seeds]
+
+#     if not ft_score_cols or not pepcl_score_cols:
+#         raise ValueError("ft_score_cols and pepcl_score_cols must both contain at least one score column.")
+
+#     # ------------------------------------------------------------------
+#     # Helpers
+#     # ------------------------------------------------------------------
+#     aa_list=list(aa_alphabet)
+#     max_bits=np.log2(len(aa_list))
+
+#     def _frequency_matrix(peptides):
+#         peptides=[str(p) for p in peptides if pd.notna(p)]
+#         if not peptides:
+#             return None
+
+#         L=len(peptides[0])
+#         if any(len(p)!=L for p in peptides):
+#             raise ValueError("All peptides within a logo must have the same length.")
+
+#         counts=np.zeros((L,len(aa_list)),dtype=float)
+#         aa_to_idx={aa:i for i,aa in enumerate(aa_list)}
+
+#         for peptide in peptides:
+#             for pos,aa in enumerate(peptide):
+#                 if aa in aa_to_idx:
+#                     counts[pos,aa_to_idx[aa]]+=1
+
+#         denom=counts.sum(axis=1,keepdims=True)
+#         with np.errstate(divide='ignore',invalid='ignore'):
+#             freq=np.divide(counts,denom,out=np.zeros_like(counts),where=denom>0)
+
+#         return pd.DataFrame(freq,index=range(L),columns=aa_list)
+
+#     def _frequency_to_bits(freq):
+#         p=freq.to_numpy(dtype=float)
+
+#         with np.errstate(divide='ignore',invalid='ignore'):
+#             logp=np.where(p>0,np.log2(p),0.0)
+#             entropy=-(p*logp).sum(axis=1)
+
+#         information=max_bits-entropy
+#         bits=p*information[:,None]
+
+#         return pd.DataFrame(bits,index=freq.index,columns=freq.columns)
+
+#     def _raw_logo(df,allele):
+#         allele_df=df[df[allele_col].astype(str)==str(allele)]
+#         peptides=allele_df[peptide_col].dropna().astype(str).tolist()
+#         if not peptides:
+#             return None,0
+
+#         freq=_frequency_matrix(peptides)
+#         return _frequency_to_bits(freq),len(peptides)
+
+#     def _seed_averaged_logo(df,allele,score_cols):
+#         allele_df=df[df[allele_col].astype(str)==str(allele)]
+#         freq_mats=[]
+
+#         for score_col in score_cols:
+#             sub=allele_df[[peptide_col,score_col]].copy()
+#             sub[score_col]=pd.to_numeric(sub[score_col],errors='coerce')
+#             sub=sub.dropna(subset=[peptide_col,score_col])
+
+#             if sub.empty:
+#                 continue
+
+#             peptides=(
+#                 sub.nlargest(min(top_n,len(sub)),score_col)[peptide_col]
+#                 .astype(str)
+#                 .tolist()
+#             )
+
+#             freq=_frequency_matrix(peptides)
+#             if freq is not None:
+#                 freq_mats.append(freq)
+
+#         if not freq_mats:
+#             return None,0
+
+#         ref_index=freq_mats[0].index
+#         ref_cols=freq_mats[0].columns
+
+#         for freq in freq_mats[1:]:
+#             if not freq.index.equals(ref_index) or not freq.columns.equals(ref_cols):
+#                 raise ValueError("Replicate frequency matrices do not have identical dimensions.")
+
+#         mean_freq=sum(freq_mats)/len(freq_mats)
+#         return _frequency_to_bits(mean_freq),len(freq_mats)
+
+#     # ------------------------------------------------------------------
+#     # Colors
+#     # ------------------------------------------------------------------
+#     if highlight_cysteine:
+#         cs={aa:non_cysteine_color for aa in aa_list}
+#         cs['C']=cysteine_color
+#     elif color_scheme is not None:
+#         cs=color_scheme
+#     else:
+#         cs=STANDARD_COLOR_SCHEME
+
+#     ylim_final=ylim if ylim is not None else (0,np.log2(20))
+
+#     # Fixed row ordering matching the original figure:
+#     # Holec train -> FT -> PepCL -> MS train
+#     row_specs=[
+#         ("raw",holec_train_df,None),
+#         ("seed_average",background_df,ft_score_cols),
+#         ("seed_average",background_df,pepcl_score_cols),
+#         ("raw",ms_train_df,None),
+#     ]
+
+#     n_rows=len(row_specs)
+#     n_cols=len(alleles)
+
+#     fig,axes=plt.subplots(
+#         n_rows,n_cols,
+#         figsize=(figsize_per_cell[0]*n_cols,figsize_per_cell[1]*n_rows),
+#         dpi=dpi,
+#         squeeze=False,
+#     )
+
+#     # ------------------------------------------------------------------
+#     # Plot
+#     # ------------------------------------------------------------------
+#     for row_idx,(row_type,row_df,row_score_cols) in enumerate(row_specs):
+#         for col_idx,allele in enumerate(alleles):
+#             ax=axes[row_idx][col_idx]
+
+#             if row_type=="raw":
+#                 pwm,n=_raw_logo(row_df,allele)
+#             else:
+#                 pwm,n=_seed_averaged_logo(row_df,allele,row_score_cols)
+
+#             if pwm is None or pwm.empty:
+#                 ax.axis('off')
+#                 continue
+
+#             logo=logomaker.Logo(
+#                 pwm,
+#                 ax=ax,
+#                 color_scheme=cs,
+#                 vpad=vpad,
+#                 width=logo_width,
+#             )
+
+#             logo.style_spines(visible=False)
+#             logo.style_spines(
+#                 spines=['left','bottom'],
+#                 visible=True,
+#                 linewidth=spine_width,
+#             )
+
+#             if not remove_top_right_spines:
+#                 logo.style_spines(
+#                     spines=['top','right'],
+#                     visible=True,
+#                     linewidth=spine_width,
+#                 )
+
+#             ax.set_ylim(ylim_final)
+
+#             ax.set_ylabel(
+#                 ylabel,
+#                 fontsize=ylabel_fontsize,
+#                 fontfamily=default_font,
+#                 labelpad=ylabel_pad,
+#             )
+#             ax.set_xlabel(
+#                 xlabel,
+#                 fontsize=xlabel_fontsize,
+#                 fontfamily=default_font,
+#                 labelpad=xlabel_pad,
+#             )
+
+#             ax.set_xticks(range(len(pwm)))
+#             ax.set_xticklabels(range(1,len(pwm)+1))
+
+#             tick_kw={'direction':tick_direction}
+#             if tick_length is not None:
+#                 tick_kw['length']=tick_length
+#             if tick_width is not None:
+#                 tick_kw['width']=tick_width
+
+#             ax.tick_params(axis='both',which='major',**tick_kw)
+#             ax.tick_params(axis='x',labelsize=xtick_labelsize)
+#             ax.tick_params(axis='y',labelsize=ytick_labelsize)
+
+#             for lbl in ax.get_xticklabels()+ax.get_yticklabels():
+#                 lbl.set_fontfamily(default_font)
+
+#             if title is not None:
+#                 title_weight='bold' if title_bold else 'normal'
+
+#                 if show_n_in_title:
+#                     if row_type=="raw":
+#                         title_text=f"{title} (n={n})"
+#                     else:
+#                         title_text=f"{title} (n={n} replicates)"
+#                 else:
+#                     title_text=title
+
+#                 ax.set_title(
+#                     title_text,
+#                     fontsize=title_fontsize,
+#                     fontfamily=default_font,
+#                     fontweight=title_weight,
+#                 )
+
+#             if square_aspect:
+#                 ax.set_box_aspect(1)
+
+#     plt.tight_layout()
+
+#     if save_path:
+#         fig.savefig(
+#             f"{save_path}.pdf",
+#             format='pdf',
+#             bbox_inches='tight',
+#             dpi=300,
+#         )
+#         fig.savefig(
+#             f"{save_path}.png",
+#             format='png',
+#             bbox_inches='tight',
+#             dpi=300,
+#         )
+
+#     plt.show()
+#     return fig,axes
+
+def plot_pwm_logo_grid_seed_averaged(holec_train_df, background_df, ms_train_df, ft_score_cols, pepcl_score_cols, alleles, allele_col, peptide_col="peptide", top_n=2000, *, aa_alphabet="ACDEFGHIKLMNPQRSTVWY", require_matching_seeds=True, figsize_per_cell=(6, 3), dpi=150, default_font='Nimbus Sans', title=None, title_fontsize=9, title_bold=True, show_n_in_title=True, ylabel='Bits', xlabel='Position', xlabel_fontsize=8, ylabel_fontsize=8, xlabel_pad=4.0, ylabel_pad=4.0, xtick_labelsize=7, ytick_labelsize=7, color_scheme=None, vpad=0.05, logo_width=0.9, highlight_cysteine=False, cysteine_color='#ff7f00', non_cysteine_color='#999999', ylim=None, spine_width=0.8, remove_top_right_spines=True, tick_length=None, tick_width=None, tick_direction='out', square_aspect=False, save_path=None):
     """
     Plot a 4-row PWM logo grid:
 
@@ -7896,6 +11335,13 @@ def plot_pwm_logo_grid_seed_averaged(
         4. convert the mean frequency matrix to information-content bits
 
     Thus model scores themselves are never averaged/ensembled.
+
+    Returns
+    -------
+    fig, axes, source_df
+        source_df is a long dataframe of the plotted letter heights, one row
+        per (allele, row, position, amino_acid), with columns
+        allele, row, n, n_type, position, amino_acid, bits.
     """
 
     matplotlib.rcParams['font.family']='sans-serif'
@@ -8060,6 +11506,10 @@ def plot_pwm_logo_grid_seed_averaged(
         squeeze=False,
     )
 
+    # Source data collection (does not affect plotting)
+    row_names=["Holec train","FT top-N (seed-averaged)","PepCL top-N (seed-averaged)","MS train"]
+    source_frames=[]
+
     # ------------------------------------------------------------------
     # Plot
     # ------------------------------------------------------------------
@@ -8075,6 +11525,16 @@ def plot_pwm_logo_grid_seed_averaged(
             if pwm is None or pwm.empty:
                 ax.axis('off')
                 continue
+
+            # Capture the exact bit matrix being drawn for this cell
+            cell=pwm.reset_index(drop=True).copy()
+            cell.insert(0,"position",np.arange(1,len(cell)+1))
+            cell=cell.melt(id_vars="position",var_name="amino_acid",value_name="bits")
+            cell.insert(0,"allele",str(allele))
+            cell.insert(1,"row",row_names[row_idx])
+            cell.insert(2,"n",n)
+            cell.insert(3,"n_type","peptides" if row_type=="raw" else "seed_replicates")
+            source_frames.append(cell)
 
             logo=logomaker.Logo(
                 pwm,
@@ -8167,7 +11627,9 @@ def plot_pwm_logo_grid_seed_averaged(
         )
 
     plt.show()
-    return fig,axes
+
+    source_df=pd.concat(source_frames,ignore_index=True) if source_frames else pd.DataFrame(columns=["allele","row","n","n_type","position","amino_acid","bits"])
+    return fig,axes,source_df
 
 def plot_cluster_vs_prior_advanced(
     df,
@@ -9899,6 +13361,227 @@ def plot_bar_advanced(
 
     plt.show()
 
+# def plot_bar_advanced_w_ci(
+#     df,
+#     col,
+#     figsize=(10, 4),
+#     dpi=150,
+#     default_font='Nimbus Sans',
+#     color='steelblue',
+#     bar_width=0.8,
+#     bar_edgecolor='white',
+#     bar_edgewidth=0.3,
+#     alpha=1.0,
+#     highlight_ticks=None,
+#     highlight_colors=None,
+#     horizontal=False,
+#     xlabel='',
+#     ylabel=None,
+#     xlabel_fontsize=10,
+#     ylabel_fontsize=10,
+#     xlabel_pad=4.0,
+#     ylabel_pad=4.0,
+#     title='',
+#     title_fontsize=12,
+#     title_bold=True,
+#     xtick_labelsize=8,
+#     ytick_labelsize=8,
+#     tick_length=4.0,
+#     tick_width=0.8,
+#     tick_direction='out',
+#     rotation=0,
+#     axis_linewidth=0.8,
+#     ylim=None,
+#     xlim=None,
+#     grid_alpha=0.0,
+#     interval_low_df=None,
+#     interval_high_df=None,
+#     interval_color='black',
+#     interval_linewidth=0.8,
+#     interval_capsize=0.0,
+#     interval_capthick=None,
+#     interval_alpha=1.0,
+#     interval_zorder=4,
+#     save_path=None,
+# ):
+#     """
+#     Plot a single-column bar chart (vertical or horizontal).
+
+#     Optional interval_low_df and interval_high_df should have the same
+#     allele x position layout as df. Rows are aligned to df.index.
+#     """
+#     matplotlib.rcParams['font.family']='sans-serif'
+#     matplotlib.rcParams['font.sans-serif']=['Nimbus Sans','Nimbus Sans L','Arial','Helvetica']
+#     matplotlib.rcParams['pdf.fonttype']=42
+
+#     labels=df.index.tolist()
+#     values=pd.to_numeric(df[col],errors='coerce').to_numpy(dtype=float)
+
+#     if (interval_low_df is None) != (interval_high_df is None):
+#         raise ValueError("Provide both interval_low_df and interval_high_df, or neither.")
+
+#     low=high=None
+#     if interval_low_df is not None:
+#         if col not in interval_low_df.columns or col not in interval_high_df.columns:
+#             raise ValueError(f"Column {col!r} missing from interval dataframe(s).")
+
+#         low=pd.to_numeric(interval_low_df.reindex(labels)[col],errors='coerce').to_numpy(dtype=float)
+#         high=pd.to_numeric(interval_high_df.reindex(labels)[col],errors='coerce').to_numpy(dtype=float)
+
+#         valid=np.isfinite(values) & np.isfinite(low) & np.isfinite(high)
+#         if np.any(low[valid]>high[valid]):
+#             raise ValueError("Interval low exceeds interval high for at least one row.")
+#         if np.any(values[valid]<low[valid]) or np.any(values[valid]>high[valid]):
+#             raise ValueError("At least one bar value lies outside its interval.")
+
+#     if highlight_ticks is not None and highlight_colors is not None:
+#         highlight_set=set(highlight_ticks)
+#         bar_colors=[
+#             highlight_colors[0] if lbl in highlight_set else highlight_colors[1]
+#             for lbl in labels
+#         ]
+#     else:
+#         bar_colors=[color]*len(labels)
+
+#     fig,ax=plt.subplots(figsize=figsize,dpi=dpi)
+#     positions=np.arange(len(df))
+
+#     if horizontal:
+#         ax.barh(
+#             positions,values,
+#             color=bar_colors,
+#             edgecolor=bar_edgecolor,
+#             linewidth=bar_edgewidth,
+#             alpha=alpha,
+#             height=bar_width,
+#         )
+
+#         if low is not None:
+#             valid=np.isfinite(values) & np.isfinite(low) & np.isfinite(high)
+#             xerr=np.vstack([values[valid]-low[valid],high[valid]-values[valid]])
+
+#             ax.errorbar(
+#                 values[valid],positions[valid],
+#                 xerr=xerr,
+#                 fmt='none',
+#                 ecolor=interval_color,
+#                 elinewidth=interval_linewidth,
+#                 capsize=interval_capsize,
+#                 capthick=interval_capthick,
+#                 alpha=interval_alpha,
+#                 zorder=interval_zorder,
+#             )
+
+#         ax.set_yticks(positions)
+#         ax.set_yticklabels(labels,fontsize=ytick_labelsize)
+#         ax.set_xlabel(
+#             ylabel if ylabel is not None else col,
+#             fontsize=xlabel_fontsize,fontfamily=default_font,labelpad=xlabel_pad,
+#         )
+
+#         if xlabel:
+#             ax.set_ylabel(
+#                 xlabel,fontsize=ylabel_fontsize,
+#                 fontfamily=default_font,labelpad=ylabel_pad,
+#             )
+
+#         ax.invert_yaxis()
+
+#         if xlim is not None:
+#             ax.set_xlim(xlim)
+#         if ylim is not None:
+#             ax.set_ylim(ylim)
+
+#     else:
+#         ax.bar(
+#             positions,values,
+#             color=bar_colors,
+#             edgecolor=bar_edgecolor,
+#             linewidth=bar_edgewidth,
+#             alpha=alpha,
+#             width=bar_width,
+#         )
+
+#         if low is not None:
+#             valid=np.isfinite(values) & np.isfinite(low) & np.isfinite(high)
+#             yerr=np.vstack([values[valid]-low[valid],high[valid]-values[valid]])
+
+#             ax.errorbar(
+#                 positions[valid],values[valid],
+#                 yerr=yerr,
+#                 fmt='none',
+#                 ecolor=interval_color,
+#                 elinewidth=interval_linewidth,
+#                 capsize=interval_capsize,
+#                 capthick=interval_capthick,
+#                 alpha=interval_alpha,
+#                 zorder=interval_zorder,
+#             )
+
+#         ax.set_xticks(positions)
+#         ax.set_xticklabels(
+#             labels,rotation=rotation,ha='center',
+#             fontsize=xtick_labelsize,
+#         )
+
+#         ax.set_ylabel(
+#             ylabel if ylabel is not None else col,
+#             fontsize=ylabel_fontsize,
+#             fontfamily=default_font,
+#             labelpad=ylabel_pad,
+#         )
+
+#         if xlabel:
+#             ax.set_xlabel(
+#                 xlabel,fontsize=xlabel_fontsize,
+#                 fontfamily=default_font,labelpad=xlabel_pad,
+#             )
+
+#         if ylim is not None:
+#             ax.set_ylim(ylim)
+#         if xlim is not None:
+#             ax.set_xlim(xlim)
+
+#     title_weight='bold' if title_bold else 'normal'
+#     ax.set_title(
+#         title,fontsize=title_fontsize,
+#         fontfamily=default_font,fontweight=title_weight,
+#     )
+
+#     ax.spines['top'].set_visible(False)
+#     ax.spines['right'].set_visible(False)
+#     ax.spines['left'].set_linewidth(axis_linewidth)
+#     ax.spines['bottom'].set_linewidth(axis_linewidth)
+
+#     ax.tick_params(
+#         axis='both',which='major',
+#         length=tick_length,
+#         width=tick_width,
+#         direction=tick_direction,
+#         pad=tick_length+2,
+#     )
+#     ax.tick_params(axis='x',labelsize=xtick_labelsize)
+#     ax.tick_params(axis='y',labelsize=ytick_labelsize)
+
+#     if grid_alpha>0:
+#         grid_axis='x' if horizontal else 'y'
+#         ax.grid(
+#             True,alpha=grid_alpha,linestyle='-',
+#             linewidth=0.5,axis=grid_axis,zorder=0,
+#         )
+
+#     for lbl in ax.get_xticklabels()+ax.get_yticklabels():
+#         lbl.set_fontfamily(default_font)
+
+#     plt.tight_layout()
+
+#     if save_path:
+#         fig.savefig(f"{save_path}.pdf",format='pdf',bbox_inches='tight',dpi=300)
+#         fig.savefig(f"{save_path}.png",format='png',bbox_inches='tight',dpi=300)
+
+#     plt.show()
+#     return fig,ax
+
 def plot_bar_advanced_w_ci(
     df,
     col,
@@ -9931,6 +13614,13 @@ def plot_bar_advanced_w_ci(
     axis_linewidth=0.8,
     ylim=None,
     xlim=None,
+    horizontal_bars_start_at_axis=False,
+    zero_vline_x=None,
+    zero_vline_color='black',
+    zero_vline_width=0.8,
+    zero_vline_style='--',
+    zero_vline_alpha=1.0,
+    zero_vline_zorder=3,
     grid_alpha=0.0,
     interval_low_df=None,
     interval_high_df=None,
@@ -9940,6 +13630,16 @@ def plot_bar_advanced_w_ci(
     interval_capthick=None,
     interval_alpha=1.0,
     interval_zorder=4,
+    raw_points_df=None,
+    raw_points_jitter=0.20,
+    raw_points_size=12,
+    raw_points_marker='o',
+    raw_points_facecolor='white',
+    raw_points_edgecolor='black',
+    raw_points_edgewidth=0.5,
+    raw_points_alpha=0.95,
+    raw_points_zorder=5,
+    raw_points_seed=0,
     save_path=None,
 ):
     """
@@ -9947,6 +13647,10 @@ def plot_bar_advanced_w_ci(
 
     Optional interval_low_df and interval_high_df should have the same
     allele x position layout as df. Rows are aligned to df.index.
+
+    Optional raw_points_df is an allele x replicate dataframe for the chosen
+    position, with df.index allele labels as rows and replicate IDs as columns.
+    Jitter is measured as a fraction of bar_width along the categorical axis.
     """
     matplotlib.rcParams['font.family']='sans-serif'
     matplotlib.rcParams['font.sans-serif']=['Nimbus Sans','Nimbus Sans L','Arial','Helvetica']
@@ -9985,7 +13689,7 @@ def plot_bar_advanced_w_ci(
     positions=np.arange(len(df))
 
     if horizontal:
-        ax.barh(
+        bars=ax.barh(
             positions,values,
             color=bar_colors,
             edgecolor=bar_edgecolor,
@@ -10080,6 +13784,51 @@ def plot_bar_advanced_w_ci(
         if xlim is not None:
             ax.set_xlim(xlim)
 
+    # Optional raw replicate points (alleles x seeds), drawn over the bars.
+    if raw_points_df is not None:
+        if not isinstance(raw_points_df,pd.DataFrame):
+            raise TypeError("raw_points_df must be a pandas DataFrame.")
+        if not df.index.is_unique or not raw_points_df.index.is_unique:
+            raise ValueError("df and raw_points_df must have unique allele indices.")
+        if raw_points_df.index.intersection(df.index).empty:
+            raise ValueError("No matching allele indices in raw_points_df and df; check allele formatting.")
+        if not 0<=raw_points_jitter<=0.5:
+            raise ValueError("raw_points_jitter must be between 0 and 0.5.")
+        raw=raw_points_df.reindex(df.index)
+        rng=np.random.default_rng(raw_points_seed)
+
+        def _point_setting(setting,label):
+            if not isinstance(setting,dict): return setting
+            if label in setting: return setting[label]
+            matches=[key for key in setting if isinstance(key,str) and str(label).startswith(key) and key!='default']
+            return setting[max(matches,key=len)] if matches else setting.get('default',None)
+
+        for i,label in enumerate(labels):
+            points=pd.to_numeric(raw.iloc[i],errors='coerce').to_numpy(dtype=float)
+            points=points[np.isfinite(points)]
+            if not len(points): continue
+            jitter=rng.uniform(-raw_points_jitter*bar_width,raw_points_jitter*bar_width,len(points))
+            x,y=(points,positions[i]+jitter) if horizontal else (positions[i]+jitter,points)
+            ax.scatter(x,y,s=_point_setting(raw_points_size,label),marker=raw_points_marker,
+                       facecolors=_point_setting(raw_points_facecolor,label),
+                       edgecolors=_point_setting(raw_points_edgecolor,label),
+                       linewidths=_point_setting(raw_points_edgewidth,label),
+                       alpha=_point_setting(raw_points_alpha,label),zorder=raw_points_zorder)
+
+    # Extend horizontal bars to the visible left axis while retaining their right endpoints.
+    if horizontal and horizontal_bars_start_at_axis:
+        current_xlim=ax.get_xlim()
+        for patch,value in zip(bars.patches,values):
+            if np.isfinite(value):
+                patch.set_x(current_xlim[0])
+                patch.set_width(value-current_xlim[0])
+        ax.set_xlim(current_xlim)
+
+    # Optional vertical reference line at x=0 (or another requested value).
+    if horizontal and zero_vline_x is not None:
+        ax.axvline(zero_vline_x,color=zero_vline_color,linewidth=zero_vline_width,
+                   linestyle=zero_vline_style,alpha=zero_vline_alpha,zorder=zero_vline_zorder)
+
     title_weight='bold' if title_bold else 'normal'
     ax.set_title(
         title,fontsize=title_fontsize,
@@ -10119,6 +13868,7 @@ def plot_bar_advanced_w_ci(
 
     plt.show()
     return fig,ax
+
 
 def plot_heatmap(
     df: pd.DataFrame,

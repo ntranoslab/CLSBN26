@@ -1,0 +1,225 @@
+,assay,model,task_order,Acquisition ΔmAP relative to MHCPrime,n_seeds
+0,YD,FT,ba_episcan_yd_escape,0.3489534041407176,5
+1,YD,FT,ba_escape_yd_episcan,0.3374639040043796,5
+2,YD,FT,episcan_ba_escape_yd,0.34342010163482806,5
+3,YD,FT,episcan_yd_escape_ba,0.3483585598342994,5
+4,YD,FT,escape_ba_episcan_yd,0.34711592440126326,5
+5,YD,FT,escape_yd_episcan_ba,0.3473722225319908,5
+6,YD,FT,yd_episcan_ba_escape,0.35261925672337113,5
+7,YD,FT,yd_escape_ba_episcan,0.35261925672337113,5
+8,YD,PepCL with Replay (MS buffer),ba_episcan_yd_escape,0.29974456515309394,5
+9,YD,PepCL with Replay (MS buffer),ba_escape_yd_episcan,0.28912158185143366,5
+10,YD,PepCL with Replay (MS buffer),episcan_ba_escape_yd,0.29262760887275796,5
+11,YD,PepCL with Replay (MS buffer),episcan_yd_escape_ba,0.2986334953123312,5
+12,YD,PepCL with Replay (MS buffer),escape_ba_episcan_yd,0.28944835603249086,5
+13,YD,PepCL with Replay (MS buffer),escape_yd_episcan_ba,0.2970348597016108,5
+14,YD,PepCL with Replay (MS buffer),yd_episcan_ba_escape,0.2983768931416766,5
+15,YD,PepCL with Replay (MS buffer),yd_escape_ba_episcan,0.2983768931416766,5
+16,YD,PepCL with Replay/DR (MS buffer),ba_episcan_yd_escape,0.2818172390214909,5
+17,YD,PepCL with Replay/DR (MS buffer),ba_escape_yd_episcan,0.2750626832111593,5
+18,YD,PepCL with Replay/DR (MS buffer),episcan_ba_escape_yd,0.27669445432099915,5
+19,YD,PepCL with Replay/DR (MS buffer),episcan_yd_escape_ba,0.2782621308866315,5
+20,YD,PepCL with Replay/DR (MS buffer),escape_ba_episcan_yd,0.2844429337044381,5
+21,YD,PepCL with Replay/DR (MS buffer),escape_yd_episcan_ba,0.28175900885467164,5
+22,YD,PepCL with Replay/DR (MS buffer),yd_episcan_ba_escape,0.2751876097399906,5
+23,YD,PepCL with Replay/DR (MS buffer),yd_escape_ba_episcan,0.2751876097399906,5
+24,YD,PepCL with Replay (Adaptive buffer),ba_episcan_yd_escape,0.27892226219356286,5
+25,YD,PepCL with Replay (Adaptive buffer),ba_escape_yd_episcan,0.27136911760880056,5
+26,YD,PepCL with Replay (Adaptive buffer),episcan_ba_escape_yd,0.264486862589637,5
+27,YD,PepCL with Replay (Adaptive buffer),episcan_yd_escape_ba,0.2855490701143823,5
+28,YD,PepCL with Replay (Adaptive buffer),escape_ba_episcan_yd,0.2705816379663782,5
+29,YD,PepCL with Replay (Adaptive buffer),escape_yd_episcan_ba,0.28256640888642737,5
+30,YD,PepCL with Replay (Adaptive buffer),yd_episcan_ba_escape,0.299106768628887,5
+31,YD,PepCL with Replay (Adaptive buffer),yd_escape_ba_episcan,0.299106768628887,5
+32,YD,PepCL with Replay/DR (Adaptive buffer),ba_episcan_yd_escape,0.26695904937732534,5
+33,YD,PepCL with Replay/DR (Adaptive buffer),ba_escape_yd_episcan,0.26512497433807225,5
+34,YD,PepCL with Replay/DR (Adaptive buffer),episcan_ba_escape_yd,0.26300891427983186,5
+35,YD,PepCL with Replay/DR (Adaptive buffer),episcan_yd_escape_ba,0.27399537310141264,5
+36,YD,PepCL with Replay/DR (Adaptive buffer),escape_ba_episcan_yd,0.268385910234338,5
+37,YD,PepCL with Replay/DR (Adaptive buffer),escape_yd_episcan_ba,0.2803906066551869,5
+38,YD,PepCL with Replay/DR (Adaptive buffer),yd_episcan_ba_escape,0.2723301181814337,5
+39,YD,PepCL with Replay/DR (Adaptive buffer),yd_escape_ba_episcan,0.2723301181814337,5
+40,YD,PepCL with Replay (50% MS; Adaptive buffer),ba_episcan_yd_escape,0.2754335623523519,5
+41,YD,PepCL with Replay (50% MS; Adaptive buffer),ba_escape_yd_episcan,0.2677281479830188,5
+42,YD,PepCL with Replay (50% MS; Adaptive buffer),episcan_ba_escape_yd,0.27088669952481204,5
+43,YD,PepCL with Replay (50% MS; Adaptive buffer),episcan_yd_escape_ba,0.2855490701143823,5
+44,YD,PepCL with Replay (50% MS; Adaptive buffer),escape_ba_episcan_yd,0.2685802251222117,5
+45,YD,PepCL with Replay (50% MS; Adaptive buffer),escape_yd_episcan_ba,0.28256640888642737,5
+46,YD,PepCL with Replay (50% MS; Adaptive buffer),yd_episcan_ba_escape,0.299106768628887,5
+47,YD,PepCL with Replay (50% MS; Adaptive buffer),yd_escape_ba_episcan,0.299106768628887,5
+48,YD,PepCL with Replay/DR (50% MS; Adaptive buffer),ba_episcan_yd_escape,0.265880535585507,5
+49,YD,PepCL with Replay/DR (50% MS; Adaptive buffer),ba_escape_yd_episcan,0.2664631049405815,5
+50,YD,PepCL with Replay/DR (50% MS; Adaptive buffer),episcan_ba_escape_yd,0.26337980227795565,5
+51,YD,PepCL with Replay/DR (50% MS; Adaptive buffer),episcan_yd_escape_ba,0.27399537310141264,5
+52,YD,PepCL with Replay/DR (50% MS; Adaptive buffer),escape_ba_episcan_yd,0.2618598332012062,5
+53,YD,PepCL with Replay/DR (50% MS; Adaptive buffer),escape_yd_episcan_ba,0.2803906066551869,5
+54,YD,PepCL with Replay/DR (50% MS; Adaptive buffer),yd_episcan_ba_escape,0.2723301181814337,5
+55,YD,PepCL with Replay/DR (50% MS; Adaptive buffer),yd_escape_ba_episcan,0.2723301181814337,5
+56,EpiScan,FT,ba_episcan_yd_escape,0.22059312826034239,5
+57,EpiScan,FT,ba_escape_yd_episcan,0.21638892385296452,5
+58,EpiScan,FT,episcan_ba_escape_yd,0.22476592851407787,5
+59,EpiScan,FT,episcan_yd_escape_ba,0.22476592851407787,5
+60,EpiScan,FT,escape_ba_episcan_yd,0.22361935749742368,5
+61,EpiScan,FT,escape_yd_episcan_ba,0.22114285761764801,5
+62,EpiScan,FT,yd_episcan_ba_escape,0.2214134605271627,5
+63,EpiScan,FT,yd_escape_ba_episcan,0.22189059297211267,5
+64,EpiScan,PepCL with Replay (MS buffer),ba_episcan_yd_escape,0.19272759214341864,5
+65,EpiScan,PepCL with Replay (MS buffer),ba_escape_yd_episcan,0.18923282616488457,5
+66,EpiScan,PepCL with Replay (MS buffer),episcan_ba_escape_yd,0.19541159178939763,5
+67,EpiScan,PepCL with Replay (MS buffer),episcan_yd_escape_ba,0.19541159178939763,5
+68,EpiScan,PepCL with Replay (MS buffer),escape_ba_episcan_yd,0.1871305169642105,5
+69,EpiScan,PepCL with Replay (MS buffer),escape_yd_episcan_ba,0.19359368995945242,5
+70,EpiScan,PepCL with Replay (MS buffer),yd_episcan_ba_escape,0.19423272387876195,5
+71,EpiScan,PepCL with Replay (MS buffer),yd_escape_ba_episcan,0.18693855686449207,5
+72,EpiScan,PepCL with Replay/DR (MS buffer),ba_episcan_yd_escape,0.18496117726102823,5
+73,EpiScan,PepCL with Replay/DR (MS buffer),ba_escape_yd_episcan,0.1820583398397116,5
+74,EpiScan,PepCL with Replay/DR (MS buffer),episcan_ba_escape_yd,0.19091570274174113,5
+75,EpiScan,PepCL with Replay/DR (MS buffer),episcan_yd_escape_ba,0.19091570274174113,5
+76,EpiScan,PepCL with Replay/DR (MS buffer),escape_ba_episcan_yd,0.1869308392904628,5
+77,EpiScan,PepCL with Replay/DR (MS buffer),escape_yd_episcan_ba,0.184272780514036,5
+78,EpiScan,PepCL with Replay/DR (MS buffer),yd_episcan_ba_escape,0.19014522482031593,5
+79,EpiScan,PepCL with Replay/DR (MS buffer),yd_escape_ba_episcan,0.1781681489624899,5
+80,EpiScan,PepCL with Replay (Adaptive buffer),ba_episcan_yd_escape,0.188035058977351,5
+81,EpiScan,PepCL with Replay (Adaptive buffer),ba_escape_yd_episcan,0.1902693973764769,5
+82,EpiScan,PepCL with Replay (Adaptive buffer),episcan_ba_escape_yd,0.1915304910681352,5
+83,EpiScan,PepCL with Replay (Adaptive buffer),episcan_yd_escape_ba,0.1915304910681352,5
+84,EpiScan,PepCL with Replay (Adaptive buffer),escape_ba_episcan_yd,0.19141934907848207,5
+85,EpiScan,PepCL with Replay (Adaptive buffer),escape_yd_episcan_ba,0.19159316609414825,5
+86,EpiScan,PepCL with Replay (Adaptive buffer),yd_episcan_ba_escape,0.19168274313139005,5
+87,EpiScan,PepCL with Replay (Adaptive buffer),yd_escape_ba_episcan,0.19482484269217326,5
+88,EpiScan,PepCL with Replay/DR (Adaptive buffer),ba_episcan_yd_escape,0.18373766932302257,5
+89,EpiScan,PepCL with Replay/DR (Adaptive buffer),ba_escape_yd_episcan,0.18272010744600478,5
+90,EpiScan,PepCL with Replay/DR (Adaptive buffer),episcan_ba_escape_yd,0.18413208444959053,5
+91,EpiScan,PepCL with Replay/DR (Adaptive buffer),episcan_yd_escape_ba,0.18413208444959053,5
+92,EpiScan,PepCL with Replay/DR (Adaptive buffer),escape_ba_episcan_yd,0.18836318523284512,5
+93,EpiScan,PepCL with Replay/DR (Adaptive buffer),escape_yd_episcan_ba,0.18824750329765222,5
+94,EpiScan,PepCL with Replay/DR (Adaptive buffer),yd_episcan_ba_escape,0.18798848091628947,5
+95,EpiScan,PepCL with Replay/DR (Adaptive buffer),yd_escape_ba_episcan,0.189270238117409,5
+96,EpiScan,PepCL with Replay (50% MS; Adaptive buffer),ba_episcan_yd_escape,0.188035058977351,5
+97,EpiScan,PepCL with Replay (50% MS; Adaptive buffer),ba_escape_yd_episcan,0.1861429103807335,5
+98,EpiScan,PepCL with Replay (50% MS; Adaptive buffer),episcan_ba_escape_yd,0.1915304910681352,5
+99,EpiScan,PepCL with Replay (50% MS; Adaptive buffer),episcan_yd_escape_ba,0.1915304910681352,5
+100,EpiScan,PepCL with Replay (50% MS; Adaptive buffer),escape_ba_episcan_yd,0.18846908674927124,5
+101,EpiScan,PepCL with Replay (50% MS; Adaptive buffer),escape_yd_episcan_ba,0.19016761488983341,5
+102,EpiScan,PepCL with Replay (50% MS; Adaptive buffer),yd_episcan_ba_escape,0.19168274313139005,5
+103,EpiScan,PepCL with Replay (50% MS; Adaptive buffer),yd_escape_ba_episcan,0.19045752215267645,5
+104,EpiScan,PepCL with Replay/DR (50% MS; Adaptive buffer),ba_episcan_yd_escape,0.18373766932302257,5
+105,EpiScan,PepCL with Replay/DR (50% MS; Adaptive buffer),ba_escape_yd_episcan,0.18405851296339948,5
+106,EpiScan,PepCL with Replay/DR (50% MS; Adaptive buffer),episcan_ba_escape_yd,0.18413208444959053,5
+107,EpiScan,PepCL with Replay/DR (50% MS; Adaptive buffer),episcan_yd_escape_ba,0.18413208444959053,5
+108,EpiScan,PepCL with Replay/DR (50% MS; Adaptive buffer),escape_ba_episcan_yd,0.184813486689085,5
+109,EpiScan,PepCL with Replay/DR (50% MS; Adaptive buffer),escape_yd_episcan_ba,0.18816141136916825,5
+110,EpiScan,PepCL with Replay/DR (50% MS; Adaptive buffer),yd_episcan_ba_escape,0.18798848091628947,5
+111,EpiScan,PepCL with Replay/DR (50% MS; Adaptive buffer),yd_escape_ba_episcan,0.18763420334270106,5
+112,BA,FT,ba_episcan_yd_escape,0.10213771184542049,5
+113,BA,FT,ba_escape_yd_episcan,0.10213771184542049,5
+114,BA,FT,episcan_ba_escape_yd,0.09791396009202016,5
+115,BA,FT,episcan_yd_escape_ba,0.09450485178167002,5
+116,BA,FT,escape_ba_episcan_yd,0.09655561551643035,5
+117,BA,FT,escape_yd_episcan_ba,0.10345029882388342,5
+118,BA,FT,yd_episcan_ba_escape,0.10658869386359845,5
+119,BA,FT,yd_escape_ba_episcan,0.0917853431996372,5
+120,BA,PepCL with Replay (MS buffer),ba_episcan_yd_escape,0.1030003491812306,5
+121,BA,PepCL with Replay (MS buffer),ba_escape_yd_episcan,0.1030003491812306,5
+122,BA,PepCL with Replay (MS buffer),episcan_ba_escape_yd,0.09821071585618991,5
+123,BA,PepCL with Replay (MS buffer),episcan_yd_escape_ba,0.09659574438081439,5
+124,BA,PepCL with Replay (MS buffer),escape_ba_episcan_yd,0.09772643995504937,5
+125,BA,PepCL with Replay (MS buffer),escape_yd_episcan_ba,0.09359592660232453,5
+126,BA,PepCL with Replay (MS buffer),yd_episcan_ba_escape,0.10502061079504901,5
+127,BA,PepCL with Replay (MS buffer),yd_escape_ba_episcan,0.09710631542831336,5
+128,BA,PepCL with Replay/DR (MS buffer),ba_episcan_yd_escape,0.09400141497308698,5
+129,BA,PepCL with Replay/DR (MS buffer),ba_escape_yd_episcan,0.09400141497308698,5
+130,BA,PepCL with Replay/DR (MS buffer),episcan_ba_escape_yd,0.09384943041553659,5
+131,BA,PepCL with Replay/DR (MS buffer),episcan_yd_escape_ba,0.0949834828183949,5
+132,BA,PepCL with Replay/DR (MS buffer),escape_ba_episcan_yd,0.08415189547799332,5
+133,BA,PepCL with Replay/DR (MS buffer),escape_yd_episcan_ba,0.09375823811256437,5
+134,BA,PepCL with Replay/DR (MS buffer),yd_episcan_ba_escape,0.09937861010334045,5
+135,BA,PepCL with Replay/DR (MS buffer),yd_escape_ba_episcan,0.08723900398492465,5
+136,BA,PepCL with Replay (Adaptive buffer),ba_episcan_yd_escape,0.10398363356150664,5
+137,BA,PepCL with Replay (Adaptive buffer),ba_escape_yd_episcan,0.10398363356150664,5
+138,BA,PepCL with Replay (Adaptive buffer),episcan_ba_escape_yd,0.10107779572022804,5
+139,BA,PepCL with Replay (Adaptive buffer),episcan_yd_escape_ba,0.10074113139175736,5
+140,BA,PepCL with Replay (Adaptive buffer),escape_ba_episcan_yd,0.07766088164002663,5
+141,BA,PepCL with Replay (Adaptive buffer),escape_yd_episcan_ba,0.0877605213405114,5
+142,BA,PepCL with Replay (Adaptive buffer),yd_episcan_ba_escape,0.10979470741224531,5
+143,BA,PepCL with Replay (Adaptive buffer),yd_escape_ba_episcan,0.10286862669705585,5
+144,BA,PepCL with Replay/DR (Adaptive buffer),ba_episcan_yd_escape,0.09405791370320059,5
+145,BA,PepCL with Replay/DR (Adaptive buffer),ba_escape_yd_episcan,0.09405791370320059,5
+146,BA,PepCL with Replay/DR (Adaptive buffer),episcan_ba_escape_yd,0.09822679795069113,5
+147,BA,PepCL with Replay/DR (Adaptive buffer),episcan_yd_escape_ba,0.11208428213309947,5
+148,BA,PepCL with Replay/DR (Adaptive buffer),escape_ba_episcan_yd,0.09717372096675989,5
+149,BA,PepCL with Replay/DR (Adaptive buffer),escape_yd_episcan_ba,0.10264082719139785,5
+150,BA,PepCL with Replay/DR (Adaptive buffer),yd_episcan_ba_escape,0.1082437146176702,5
+151,BA,PepCL with Replay/DR (Adaptive buffer),yd_escape_ba_episcan,0.10484897009907997,5
+152,BA,PepCL with Replay (50% MS; Adaptive buffer),ba_episcan_yd_escape,0.10398363356150664,5
+153,BA,PepCL with Replay (50% MS; Adaptive buffer),ba_escape_yd_episcan,0.10398363356150664,5
+154,BA,PepCL with Replay (50% MS; Adaptive buffer),episcan_ba_escape_yd,0.10107779572022804,5
+155,BA,PepCL with Replay (50% MS; Adaptive buffer),episcan_yd_escape_ba,0.10378660578160175,5
+156,BA,PepCL with Replay (50% MS; Adaptive buffer),escape_ba_episcan_yd,0.07766088164002663,5
+157,BA,PepCL with Replay (50% MS; Adaptive buffer),escape_yd_episcan_ba,0.09247058726399257,5
+158,BA,PepCL with Replay (50% MS; Adaptive buffer),yd_episcan_ba_escape,0.11227703034327549,5
+159,BA,PepCL with Replay (50% MS; Adaptive buffer),yd_escape_ba_episcan,0.10356536560285687,5
+160,BA,PepCL with Replay/DR (50% MS; Adaptive buffer),ba_episcan_yd_escape,0.09405791370320059,5
+161,BA,PepCL with Replay/DR (50% MS; Adaptive buffer),ba_escape_yd_episcan,0.09405791370320059,5
+162,BA,PepCL with Replay/DR (50% MS; Adaptive buffer),episcan_ba_escape_yd,0.09822679795069113,5
+163,BA,PepCL with Replay/DR (50% MS; Adaptive buffer),episcan_yd_escape_ba,0.09624311697313989,5
+164,BA,PepCL with Replay/DR (50% MS; Adaptive buffer),escape_ba_episcan_yd,0.09717372096675989,5
+165,BA,PepCL with Replay/DR (50% MS; Adaptive buffer),escape_yd_episcan_ba,0.09712107618429291,5
+166,BA,PepCL with Replay/DR (50% MS; Adaptive buffer),yd_episcan_ba_escape,0.1047515107579385,5
+167,BA,PepCL with Replay/DR (50% MS; Adaptive buffer),yd_escape_ba_episcan,0.09679376035585964,5
+168,ESCAPE-seq,FT,ba_episcan_yd_escape,0.25532994330228337,5
+169,ESCAPE-seq,FT,ba_escape_yd_episcan,0.22825123639231815,5
+170,ESCAPE-seq,FT,episcan_ba_escape_yd,0.22570402028203934,5
+171,ESCAPE-seq,FT,episcan_yd_escape_ba,0.25699328444036135,5
+172,ESCAPE-seq,FT,escape_ba_episcan_yd,0.2580502599022596,5
+173,ESCAPE-seq,FT,escape_yd_episcan_ba,0.2580502599022596,5
+174,ESCAPE-seq,FT,yd_episcan_ba_escape,0.23424493258471463,5
+175,ESCAPE-seq,FT,yd_escape_ba_episcan,0.25338999274374935,5
+176,ESCAPE-seq,PepCL with Replay (MS buffer),ba_episcan_yd_escape,0.2081326195970071,5
+177,ESCAPE-seq,PepCL with Replay (MS buffer),ba_escape_yd_episcan,0.1937400193194543,5
+178,ESCAPE-seq,PepCL with Replay (MS buffer),episcan_ba_escape_yd,0.20545414526161937,5
+179,ESCAPE-seq,PepCL with Replay (MS buffer),episcan_yd_escape_ba,0.20374483095340173,5
+180,ESCAPE-seq,PepCL with Replay (MS buffer),escape_ba_episcan_yd,0.21164852481186158,5
+181,ESCAPE-seq,PepCL with Replay (MS buffer),escape_yd_episcan_ba,0.21164852481186158,5
+182,ESCAPE-seq,PepCL with Replay (MS buffer),yd_episcan_ba_escape,0.20841247052069073,5
+183,ESCAPE-seq,PepCL with Replay (MS buffer),yd_escape_ba_episcan,0.20811824482540442,5
+184,ESCAPE-seq,PepCL with Replay/DR (MS buffer),ba_episcan_yd_escape,0.2213682381402759,5
+185,ESCAPE-seq,PepCL with Replay/DR (MS buffer),ba_escape_yd_episcan,0.20462892072919647,5
+186,ESCAPE-seq,PepCL with Replay/DR (MS buffer),episcan_ba_escape_yd,0.21343251785800485,5
+187,ESCAPE-seq,PepCL with Replay/DR (MS buffer),episcan_yd_escape_ba,0.21832300750783667,5
+188,ESCAPE-seq,PepCL with Replay/DR (MS buffer),escape_ba_episcan_yd,0.20919342982011252,5
+189,ESCAPE-seq,PepCL with Replay/DR (MS buffer),escape_yd_episcan_ba,0.20919342982011252,5
+190,ESCAPE-seq,PepCL with Replay/DR (MS buffer),yd_episcan_ba_escape,0.21594545563065487,5
+191,ESCAPE-seq,PepCL with Replay/DR (MS buffer),yd_escape_ba_episcan,0.22361666455036042,5
+192,ESCAPE-seq,PepCL with Replay (Adaptive buffer),ba_episcan_yd_escape,0.2130096637651327,5
+193,ESCAPE-seq,PepCL with Replay (Adaptive buffer),ba_escape_yd_episcan,0.19360222468477511,5
+194,ESCAPE-seq,PepCL with Replay (Adaptive buffer),episcan_ba_escape_yd,0.2030763078603052,5
+195,ESCAPE-seq,PepCL with Replay (Adaptive buffer),episcan_yd_escape_ba,0.2219747546147556,5
+196,ESCAPE-seq,PepCL with Replay (Adaptive buffer),escape_ba_episcan_yd,0.21153536270231293,5
+197,ESCAPE-seq,PepCL with Replay (Adaptive buffer),escape_yd_episcan_ba,0.21153536270231293,5
+198,ESCAPE-seq,PepCL with Replay (Adaptive buffer),yd_episcan_ba_escape,0.21742641103103888,5
+199,ESCAPE-seq,PepCL with Replay (Adaptive buffer),yd_escape_ba_episcan,0.22911653137525584,5
+200,ESCAPE-seq,PepCL with Replay/DR (Adaptive buffer),ba_episcan_yd_escape,0.22120801139367252,5
+201,ESCAPE-seq,PepCL with Replay/DR (Adaptive buffer),ba_escape_yd_episcan,0.19423762931851032,5
+202,ESCAPE-seq,PepCL with Replay/DR (Adaptive buffer),episcan_ba_escape_yd,0.20446225028598333,5
+203,ESCAPE-seq,PepCL with Replay/DR (Adaptive buffer),episcan_yd_escape_ba,0.22581866966607533,5
+204,ESCAPE-seq,PepCL with Replay/DR (Adaptive buffer),escape_ba_episcan_yd,0.20312601313138817,5
+205,ESCAPE-seq,PepCL with Replay/DR (Adaptive buffer),escape_yd_episcan_ba,0.20312601313138817,5
+206,ESCAPE-seq,PepCL with Replay/DR (Adaptive buffer),yd_episcan_ba_escape,0.22010436511977033,5
+207,ESCAPE-seq,PepCL with Replay/DR (Adaptive buffer),yd_escape_ba_episcan,0.22976192298549297,5
+208,ESCAPE-seq,PepCL with Replay (50% MS; Adaptive buffer),ba_episcan_yd_escape,0.2111196616915167,5
+209,ESCAPE-seq,PepCL with Replay (50% MS; Adaptive buffer),ba_escape_yd_episcan,0.19360222468477511,5
+210,ESCAPE-seq,PepCL with Replay (50% MS; Adaptive buffer),episcan_ba_escape_yd,0.20082950981124212,5
+211,ESCAPE-seq,PepCL with Replay (50% MS; Adaptive buffer),episcan_yd_escape_ba,0.2225052649319749,5
+212,ESCAPE-seq,PepCL with Replay (50% MS; Adaptive buffer),escape_ba_episcan_yd,0.21153536270231293,5
+213,ESCAPE-seq,PepCL with Replay (50% MS; Adaptive buffer),escape_yd_episcan_ba,0.21153536270231293,5
+214,ESCAPE-seq,PepCL with Replay (50% MS; Adaptive buffer),yd_episcan_ba_escape,0.2134179056760213,5
+215,ESCAPE-seq,PepCL with Replay (50% MS; Adaptive buffer),yd_escape_ba_episcan,0.22911653137525584,5
+216,ESCAPE-seq,PepCL with Replay/DR (50% MS; Adaptive buffer),ba_episcan_yd_escape,0.21519714769570478,5
+217,ESCAPE-seq,PepCL with Replay/DR (50% MS; Adaptive buffer),ba_escape_yd_episcan,0.19423762931851032,5
+218,ESCAPE-seq,PepCL with Replay/DR (50% MS; Adaptive buffer),episcan_ba_escape_yd,0.20581432671167196,5
+219,ESCAPE-seq,PepCL with Replay/DR (50% MS; Adaptive buffer),episcan_yd_escape_ba,0.21573288868231585,5
+220,ESCAPE-seq,PepCL with Replay/DR (50% MS; Adaptive buffer),escape_ba_episcan_yd,0.20312601313138817,5
+221,ESCAPE-seq,PepCL with Replay/DR (50% MS; Adaptive buffer),escape_yd_episcan_ba,0.20312601313138817,5
+222,ESCAPE-seq,PepCL with Replay/DR (50% MS; Adaptive buffer),yd_episcan_ba_escape,0.2134501631231958,5
+223,ESCAPE-seq,PepCL with Replay/DR (50% MS; Adaptive buffer),yd_escape_ba_episcan,0.22976192298549297,5

@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "If you use this repository, please cite the associated PepCL publication."
+type: software
+title: "CLSBN26: Reproduction code and materials for PepCL"
+authors:
+  - family-names: "Chati"
+    given-names: "Prathamesh"
+repository-code: "https://github.com/ntranoslab/CLSBN26"
+license: "MIT"

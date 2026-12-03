@@ -1,0 +1,163 @@
+,panel,metric,y_axis_label,model,stage,update,value,ci_low,ci_high,n_seeds
+0,Average performance,seen_task_mean,mAP,PepCL with Replay/DR (Adaptive buffer),0,Base,0.19542288005772862,0.18253035302419948,0.20831540709125776,5
+1,Average performance,seen_task_mean,mAP,PepCL with Replay/DR (Adaptive buffer),1,YD1,0.4630248305068584,0.4098630287164044,0.5161866322973124,5
+2,Average performance,seen_task_mean,mAP,PepCL with Replay/DR (Adaptive buffer),2,Epi.1,0.36540888055793597,0.2849113565083415,0.44590640460753045,5
+3,Average performance,seen_task_mean,mAP,PepCL with Replay/DR (Adaptive buffer),3,BA1,0.37147603766755916,0.3029067475978047,0.4400453277373136,5
+4,Average performance,seen_task_mean,mAP,PepCL with Replay/DR (Adaptive buffer),4,Esc.1,0.36051423591604137,0.3076530588135825,0.4133754130185002,5
+5,Average performance,seen_task_mean,mAP,PepCL with Replay/DR (Adaptive buffer),5,YD2,0.3886360565643484,0.33971426898873747,0.43755784413995935,5
+6,Average performance,seen_task_mean,mAP,PepCL with Replay/DR (Adaptive buffer),6,Epi.2,0.3593530173891823,0.3115056561289288,0.4072003786494358,5
+7,Average performance,seen_task_mean,mAP,PepCL with Replay/DR (Adaptive buffer),7,BA2,0.36679117335319356,0.3301260822481623,0.4034562644582248,5
+8,Average performance,seen_task_mean,mAP,PepCL with Replay/DR (Adaptive buffer),8,Esc.2,0.3675671305604068,0.3403455990042334,0.3947886621165802,5
+9,Average performance,seen_task_mean,mAP,PepCL with Replay/DR (Adaptive buffer),9,YD3,0.376229882224605,0.36469758796153384,0.3877621764876762,5
+10,Average performance,seen_task_mean,mAP,PepCL with Replay/DR (Adaptive buffer),10,Epi.3,0.35018883827315916,0.33868199892318046,0.36169567762313787,5
+11,Average performance,seen_task_mean,mAP,PepCL with Replay/DR (Adaptive buffer),11,BA3,0.3469407845157916,0.33207882645365494,0.3618027425779282,5
+12,Average performance,seen_task_mean,mAP,PepCL with Replay/DR (Adaptive buffer),12,Esc.3,0.3488746543367868,0.3357351422047181,0.36201416646885554,5
+13,Average performance,seen_task_mean,mAP,PepCL with Replay/DR (Adaptive buffer),13,YD4,0.3567218991638774,0.34592331927790076,0.3675204790498541,5
+14,Average performance,seen_task_mean,mAP,PepCL with Replay/DR (Adaptive buffer),14,Epi.4,0.3494488037571591,0.33834005794863825,0.3605575495656799,5
+15,Average performance,seen_task_mean,mAP,PepCL with Replay/DR (Adaptive buffer),15,BA4,0.3503980520024089,0.34362976367293774,0.3571663403318801,5
+16,Average performance,seen_task_mean,mAP,PepCL with Replay/DR (Adaptive buffer),16,Esc.4,0.34930649266867136,0.3436763140590943,0.3549366712782484,5
+17,Average performance,seen_task_mean,mAP,PepCL with Replay/DR (50% MS; Adaptive buffer),0,Base,0.19542288005772862,0.18253035302419948,0.20831540709125776,5
+18,Average performance,seen_task_mean,mAP,PepCL with Replay/DR (50% MS; Adaptive buffer),1,YD1,0.4630248305068584,0.4098630287164044,0.5161866322973124,5
+19,Average performance,seen_task_mean,mAP,PepCL with Replay/DR (50% MS; Adaptive buffer),2,Epi.1,0.36540888055793597,0.2849113565083415,0.44590640460753045,5
+20,Average performance,seen_task_mean,mAP,PepCL with Replay/DR (50% MS; Adaptive buffer),3,BA1,0.3622125591334473,0.2917254842575198,0.4326996340093748,5
+21,Average performance,seen_task_mean,mAP,PepCL with Replay/DR (50% MS; Adaptive buffer),4,Esc.1,0.3538062121715587,0.30021060064955873,0.4074018236935587,5
+22,Average performance,seen_task_mean,mAP,PepCL with Replay/DR (50% MS; Adaptive buffer),5,YD2,0.3764638541616526,0.3265351005982002,0.42639260772510507,5
+23,Average performance,seen_task_mean,mAP,PepCL with Replay/DR (50% MS; Adaptive buffer),6,Epi.2,0.35471261773966395,0.3128956115401858,0.3965296239391421,5
+24,Average performance,seen_task_mean,mAP,PepCL with Replay/DR (50% MS; Adaptive buffer),7,BA2,0.35356575956772435,0.3250460440741538,0.3820854750612949,5
+25,Average performance,seen_task_mean,mAP,PepCL with Replay/DR (50% MS; Adaptive buffer),8,Esc.2,0.35366572446086275,0.32609073362138563,0.38124071530033987,5
+26,Average performance,seen_task_mean,mAP,PepCL with Replay/DR (50% MS; Adaptive buffer),9,YD3,0.3663007662241736,0.35394882611413303,0.3786527063342142,5
+27,Average performance,seen_task_mean,mAP,PepCL with Replay/DR (50% MS; Adaptive buffer),10,Epi.3,0.34344251280849514,0.32932691749101045,0.3575581081259798,5
+28,Average performance,seen_task_mean,mAP,PepCL with Replay/DR (50% MS; Adaptive buffer),11,BA3,0.34704431429717103,0.32713052610992166,0.3669581024844204,5
+29,Average performance,seen_task_mean,mAP,PepCL with Replay/DR (50% MS; Adaptive buffer),12,Esc.3,0.3438742697427186,0.3292038166034529,0.35854472288198436,5
+30,Average performance,seen_task_mean,mAP,PepCL with Replay/DR (50% MS; Adaptive buffer),13,YD4,0.35402868662475884,0.34923347214315975,0.3588239011063579,5
+31,Average performance,seen_task_mean,mAP,PepCL with Replay/DR (50% MS; Adaptive buffer),14,Epi.4,0.3488035153331088,0.33827930756141583,0.3593277231048018,5
+32,Average performance,seen_task_mean,mAP,PepCL with Replay/DR (50% MS; Adaptive buffer),15,BA4,0.34937588661218777,0.34385329248649454,0.354898480737881,5
+33,Average performance,seen_task_mean,mAP,PepCL with Replay/DR (50% MS; Adaptive buffer),16,Esc.4,0.3458509837209884,0.3413934862557531,0.35030848118622365,5
+34,MS retention,ms_retention,ΔmAP from base MS,PepCL with Replay/DR (Adaptive buffer),0,Base,0.0,0.0,0.0,5
+35,MS retention,ms_retention,ΔmAP from base MS,PepCL with Replay/DR (Adaptive buffer),1,YD1,-0.01642812524912953,-0.01802332403314704,-0.014832926465112022,5
+36,MS retention,ms_retention,ΔmAP from base MS,PepCL with Replay/DR (Adaptive buffer),2,Epi.1,-0.030572030912419845,-0.03261496635325238,-0.028529095471587305,5
+37,MS retention,ms_retention,ΔmAP from base MS,PepCL with Replay/DR (Adaptive buffer),3,BA1,-0.04655885961929618,-0.050186474773113124,-0.04293124446547923,5
+38,MS retention,ms_retention,ΔmAP from base MS,PepCL with Replay/DR (Adaptive buffer),4,Esc.1,-0.050604267623824126,-0.0556104967020841,-0.04559803854556415,5
+39,MS retention,ms_retention,ΔmAP from base MS,PepCL with Replay/DR (Adaptive buffer),5,YD2,-0.07172775729919365,-0.07692262433233868,-0.06653289026604861,5
+40,MS retention,ms_retention,ΔmAP from base MS,PepCL with Replay/DR (Adaptive buffer),6,Epi.2,-0.09975483237644614,-0.10860686000331189,-0.09090280474958039,5
+41,MS retention,ms_retention,ΔmAP from base MS,PepCL with Replay/DR (Adaptive buffer),7,BA2,-0.11047232903357443,-0.11951133929725949,-0.10143331876988937,5
+42,MS retention,ms_retention,ΔmAP from base MS,PepCL with Replay/DR (Adaptive buffer),8,Esc.2,-0.11223028675934477,-0.11890446433206828,-0.10555610918662126,5
+43,MS retention,ms_retention,ΔmAP from base MS,PepCL with Replay/DR (Adaptive buffer),9,YD3,-0.13635743464685643,-0.14201923674100236,-0.1306956325527105,5
+44,MS retention,ms_retention,ΔmAP from base MS,PepCL with Replay/DR (Adaptive buffer),10,Epi.3,-0.169452126696198,-0.17704741789676343,-0.16185683549563257,5
+45,MS retention,ms_retention,ΔmAP from base MS,PepCL with Replay/DR (Adaptive buffer),11,BA3,-0.17214985171556504,-0.17916713367537646,-0.16513256975575363,5
+46,MS retention,ms_retention,ΔmAP from base MS,PepCL with Replay/DR (Adaptive buffer),12,Esc.3,-0.16738841726334622,-0.17087939643581865,-0.1638974380908738,5
+47,MS retention,ms_retention,ΔmAP from base MS,PepCL with Replay/DR (Adaptive buffer),13,YD4,-0.18327337161371787,-0.19398596639039312,-0.17256077683704263,5
+48,MS retention,ms_retention,ΔmAP from base MS,PepCL with Replay/DR (Adaptive buffer),14,Epi.4,-0.20151487055506329,-0.2067897983577664,-0.19623994275236017,5
+49,MS retention,ms_retention,ΔmAP from base MS,PepCL with Replay/DR (Adaptive buffer),15,BA4,-0.2032051219418784,-0.2170175072132468,-0.18939273667051,5
+50,MS retention,ms_retention,ΔmAP from base MS,PepCL with Replay/DR (Adaptive buffer),16,Esc.4,-0.19898728695843923,-0.20879506293391778,-0.18917951098296068,5
+51,MS retention,ms_retention,ΔmAP from base MS,PepCL with Replay/DR (50% MS; Adaptive buffer),0,Base,0.0,0.0,0.0,5
+52,MS retention,ms_retention,ΔmAP from base MS,PepCL with Replay/DR (50% MS; Adaptive buffer),1,YD1,-0.01642812524912953,-0.01802332403314704,-0.014832926465112022,5
+53,MS retention,ms_retention,ΔmAP from base MS,PepCL with Replay/DR (50% MS; Adaptive buffer),2,Epi.1,-0.030572030912419845,-0.03261496635325238,-0.028529095471587305,5
+54,MS retention,ms_retention,ΔmAP from base MS,PepCL with Replay/DR (50% MS; Adaptive buffer),3,BA1,-0.04106610068819731,-0.042445841937649886,-0.03968635943874474,5
+55,MS retention,ms_retention,ΔmAP from base MS,PepCL with Replay/DR (50% MS; Adaptive buffer),4,Esc.1,-0.04346544011385787,-0.04532583405177736,-0.041605046175938375,5
+56,MS retention,ms_retention,ΔmAP from base MS,PepCL with Replay/DR (50% MS; Adaptive buffer),5,YD2,-0.0583000203749082,-0.0630936800085801,-0.05350636074123631,5
+57,MS retention,ms_retention,ΔmAP from base MS,PepCL with Replay/DR (50% MS; Adaptive buffer),6,Epi.2,-0.07233361305355676,-0.07908920027347047,-0.06557802583364306,5
+58,MS retention,ms_retention,ΔmAP from base MS,PepCL with Replay/DR (50% MS; Adaptive buffer),7,BA2,-0.07127162668710359,-0.07606090257133992,-0.06648235080286725,5
+59,MS retention,ms_retention,ΔmAP from base MS,PepCL with Replay/DR (50% MS; Adaptive buffer),8,Esc.2,-0.06764174839645935,-0.0727815884769375,-0.06250190831598121,5
+60,MS retention,ms_retention,ΔmAP from base MS,PepCL with Replay/DR (50% MS; Adaptive buffer),9,YD3,-0.081056782341831,-0.08714381217733566,-0.07496975250632634,5
+61,MS retention,ms_retention,ΔmAP from base MS,PepCL with Replay/DR (50% MS; Adaptive buffer),10,Epi.3,-0.09552538865820855,-0.1014305617986506,-0.08962021551776649,5
+62,MS retention,ms_retention,ΔmAP from base MS,PepCL with Replay/DR (50% MS; Adaptive buffer),11,BA3,-0.08805602270175676,-0.0919901738645735,-0.08412187153894002,5
+63,MS retention,ms_retention,ΔmAP from base MS,PepCL with Replay/DR (50% MS; Adaptive buffer),12,Esc.3,-0.08197777479769648,-0.08620122277514752,-0.07775432682024544,5
+64,MS retention,ms_retention,ΔmAP from base MS,PepCL with Replay/DR (50% MS; Adaptive buffer),13,YD4,-0.09372105544320712,-0.1021531197150552,-0.08528899117135905,5
+65,MS retention,ms_retention,ΔmAP from base MS,PepCL with Replay/DR (50% MS; Adaptive buffer),14,Epi.4,-0.0987855276229884,-0.10697018426049043,-0.09060087098548636,5
+66,MS retention,ms_retention,ΔmAP from base MS,PepCL with Replay/DR (50% MS; Adaptive buffer),15,BA4,-0.09518695957625072,-0.10131857836137226,-0.08905534079112917,5
+67,MS retention,ms_retention,ΔmAP from base MS,PepCL with Replay/DR (50% MS; Adaptive buffer),16,Esc.4,-0.08984092157677703,-0.09486158130104204,-0.08482026185251203,5
+68,All domain mean performance,all_domain_mean,mAP,PepCL with Replay/DR (Adaptive buffer),0,Base,0.18191614933995368,0.18103939912076608,0.18279289955914127,5
+69,All domain mean performance,all_domain_mean,mAP,PepCL with Replay/DR (Adaptive buffer),1,YD1,0.2152981973435689,0.21097787020820238,0.2196185244789354,5
+70,All domain mean performance,all_domain_mean,mAP,PepCL with Replay/DR (Adaptive buffer),2,Epi.1,0.22380383892660677,0.21241389545582878,0.23519378239738475,5
+71,All domain mean performance,all_domain_mean,mAP,PepCL with Replay/DR (Adaptive buffer),3,BA1,0.23479708472673697,0.2241977251053487,0.24539644434812524,5
+72,All domain mean performance,all_domain_mean,mAP,PepCL with Replay/DR (Adaptive buffer),4,Esc.1,0.25205214621223987,0.2414995551733729,0.26260473725110683,5
+73,All domain mean performance,all_domain_mean,mAP,PepCL with Replay/DR (Adaptive buffer),5,YD2,0.27023216823149354,0.2568769144125474,0.2835874220504397,5
+74,All domain mean performance,all_domain_mean,mAP,PepCL with Replay/DR (Adaptive buffer),6,Epi.2,0.27599681357363515,0.2545360399938571,0.2974575871534132,5
+75,All domain mean performance,all_domain_mean,mAP,PepCL with Replay/DR (Adaptive buffer),7,BA2,0.2787686829521997,0.257937784644675,0.2995995812597244,5
+76,All domain mean performance,all_domain_mean,mAP,PepCL with Replay/DR (Adaptive buffer),8,Esc.2,0.289604266891539,0.27481220689967745,0.30439632688340057,5
+77,All domain mean performance,all_domain_mean,mAP,PepCL with Replay/DR (Adaptive buffer),9,YD3,0.3013337304400286,0.28943473633294814,0.31323272454710904,5
+78,All domain mean performance,all_domain_mean,mAP,PepCL with Replay/DR (Adaptive buffer),10,Epi.3,0.30121337639117596,0.2931779096682577,0.30924884311409423,5
+79,All domain mean performance,all_domain_mean,mAP,PepCL with Replay/DR (Adaptive buffer),11,BA3,0.30504196346990103,0.2998587783581391,0.31022514858166295,5
+80,All domain mean performance,all_domain_mean,mAP,PepCL with Replay/DR (Adaptive buffer),12,Esc.3,0.3159029413124331,0.3097162175669768,0.32208966505788944,5
+81,All domain mean performance,all_domain_mean,mAP,PepCL with Replay/DR (Adaptive buffer),13,YD4,0.32738120587833264,0.31587151328915136,0.3388908984675139,5
+82,All domain mean performance,all_domain_mean,mAP,PepCL with Replay/DR (Adaptive buffer),14,Epi.4,0.3373526904578631,0.3270028996788523,0.34770248123687386,5
+83,All domain mean performance,all_domain_mean,mAP,PepCL with Replay/DR (Adaptive buffer),15,BA4,0.3414931500466433,0.3384780505126201,0.34450824958066656,5
+84,All domain mean performance,all_domain_mean,mAP,PepCL with Replay/DR (Adaptive buffer),16,Esc.4,0.34930649266867136,0.3436763140590943,0.3549366712782484,5
+85,All domain mean performance,all_domain_mean,mAP,PepCL with Replay/DR (50% MS; Adaptive buffer),0,Base,0.18191614933995368,0.18103939912076608,0.18279289955914127,5
+86,All domain mean performance,all_domain_mean,mAP,PepCL with Replay/DR (50% MS; Adaptive buffer),1,YD1,0.2152981973435689,0.21097787020820238,0.2196185244789354,5
+87,All domain mean performance,all_domain_mean,mAP,PepCL with Replay/DR (50% MS; Adaptive buffer),2,Epi.1,0.22380383892660677,0.21241389545582878,0.23519378239738475,5
+88,All domain mean performance,all_domain_mean,mAP,PepCL with Replay/DR (50% MS; Adaptive buffer),3,BA1,0.23046312037462294,0.21782328302349616,0.24310295772574972,5
+89,All domain mean performance,all_domain_mean,mAP,PepCL with Replay/DR (50% MS; Adaptive buffer),4,Esc.1,0.24810364298910575,0.23646792803279748,0.25973935794541403,5
+90,All domain mean performance,all_domain_mean,mAP,PepCL with Replay/DR (50% MS; Adaptive buffer),5,YD2,0.26473619996512626,0.2491781168643731,0.2802942830658794,5
+91,All domain mean performance,all_domain_mean,mAP,PepCL with Replay/DR (50% MS; Adaptive buffer),6,Epi.2,0.27293560003463124,0.2512481514731883,0.2946230485960742,5
+92,All domain mean performance,all_domain_mean,mAP,PepCL with Replay/DR (50% MS; Adaptive buffer),7,BA2,0.27398453057094735,0.2559423253582225,0.2920267357836722,5
+93,All domain mean performance,all_domain_mean,mAP,PepCL with Replay/DR (50% MS; Adaptive buffer),8,Esc.2,0.2816816873633138,0.26742973829678424,0.2959336364298433,5
+94,All domain mean performance,all_domain_mean,mAP,PepCL with Replay/DR (50% MS; Adaptive buffer),9,YD3,0.29702794974782265,0.28761280232208614,0.30644309717355916,5
+95,All domain mean performance,all_domain_mean,mAP,PepCL with Replay/DR (50% MS; Adaptive buffer),10,Epi.3,0.30069309375381975,0.29149866382888623,0.3098875236787533,5
+96,All domain mean performance,all_domain_mean,mAP,PepCL with Replay/DR (50% MS; Adaptive buffer),11,BA3,0.30696545278264925,0.2975217251865194,0.3164091803787791,5
+97,All domain mean performance,all_domain_mean,mAP,PepCL with Replay/DR (50% MS; Adaptive buffer),12,Esc.3,0.31379934138189547,0.3019652366167227,0.32563344614706824,5
+98,All domain mean performance,all_domain_mean,mAP,PepCL with Replay/DR (50% MS; Adaptive buffer),13,YD4,0.3269254289915361,0.3174647167182869,0.3363861412647853,5
+99,All domain mean performance,all_domain_mean,mAP,PepCL with Replay/DR (50% MS; Adaptive buffer),14,Epi.4,0.33946229789474464,0.33319170988932445,0.3457328859001648,5
+100,All domain mean performance,all_domain_mean,mAP,PepCL with Replay/DR (50% MS; Adaptive buffer),15,BA4,0.34237642538783064,0.33902218479248875,0.34573066598317254,5
+101,All domain mean performance,all_domain_mean,mAP,PepCL with Replay/DR (50% MS; Adaptive buffer),16,Esc.4,0.3458509837209884,0.3413934862557531,0.35030848118622365,5
+102,Backward transfer,backward_transfer,BWT,PepCL with Replay/DR (Adaptive buffer),2,Epi.1,0.0064059085390723355,-0.009288099005560399,0.022099916083705068,5
+103,Backward transfer,backward_transfer,BWT,PepCL with Replay/DR (Adaptive buffer),3,BA1,0.01079476095068893,-0.008731517848613715,0.030321039749991577,5
+104,Backward transfer,backward_transfer,BWT,PepCL with Replay/DR (Adaptive buffer),4,Esc.1,0.0071593704183214825,-0.00590017049835177,0.020218911334994736,5
+105,Backward transfer,backward_transfer,BWT,PepCL with Replay/DR (Adaptive buffer),5,YD2,0.0047978044253525936,-0.012604874380568901,0.022200483231274087,5
+106,Backward transfer,backward_transfer,BWT,PepCL with Replay/DR (Adaptive buffer),6,Epi.2,-0.005932639162655617,-0.025561452013675535,0.013696173688364299,5
+107,Backward transfer,backward_transfer,BWT,PepCL with Replay/DR (Adaptive buffer),7,BA2,-0.007517842873965501,-0.01824344611186145,0.0032077603639304487,5
+108,Backward transfer,backward_transfer,BWT,PepCL with Replay/DR (Adaptive buffer),8,Esc.2,-0.004740771573721442,-0.016168109955620416,0.006686566808177531,5
+109,Backward transfer,backward_transfer,BWT,PepCL with Replay/DR (Adaptive buffer),9,YD3,-0.01161281257980322,-0.024515839360295263,0.0012902142006888228,5
+110,Backward transfer,backward_transfer,BWT,PepCL with Replay/DR (Adaptive buffer),10,Epi.3,-0.020212819866451202,-0.028322617635565924,-0.01210302209733648,5
+111,Backward transfer,backward_transfer,BWT,PepCL with Replay/DR (Adaptive buffer),11,BA3,-0.02021312403221271,-0.031060678295691518,-0.009365569768733904,5
+112,Backward transfer,backward_transfer,BWT,PepCL with Replay/DR (Adaptive buffer),12,Esc.3,-0.011945129009404436,-0.023549367274738633,-0.0003408907440702394,5
+113,Backward transfer,backward_transfer,BWT,PepCL with Replay/DR (Adaptive buffer),13,YD4,-0.014564530416364704,-0.02333308224737999,-0.005795978585349417,5
+114,Backward transfer,backward_transfer,BWT,PepCL with Replay/DR (Adaptive buffer),14,Epi.4,-0.02238546139770597,-0.03568505987809143,-0.00908586291732051,5
+115,Backward transfer,backward_transfer,BWT,PepCL with Replay/DR (Adaptive buffer),15,BA4,-0.01984048068842629,-0.02721673118476731,-0.012464230192085268,5
+116,Backward transfer,backward_transfer,BWT,PepCL with Replay/DR (Adaptive buffer),16,Esc.4,-0.01754676491679081,-0.024800836226133095,-0.010292693607448524,5
+117,Backward transfer,backward_transfer,BWT,PepCL with Replay/DR (50% MS; Adaptive buffer),2,Epi.1,0.0064059085390723355,-0.009288099005560399,0.022099916083705068,5
+118,Backward transfer,backward_transfer,BWT,PepCL with Replay/DR (50% MS; Adaptive buffer),3,BA1,0.001647832080247183,-0.017714066481079864,0.02100973064157423,5
+119,Backward transfer,backward_transfer,BWT,PepCL with Replay/DR (50% MS; Adaptive buffer),4,Esc.1,0.0030110633021616434,-0.006144957023202236,0.012167083627525523,5
+120,Backward transfer,backward_transfer,BWT,PepCL with Replay/DR (50% MS; Adaptive buffer),5,YD2,-0.004015220430476145,-0.015561287715260889,0.007530846854308598,5
+121,Backward transfer,backward_transfer,BWT,PepCL with Replay/DR (50% MS; Adaptive buffer),6,Epi.2,-0.007107038869641151,-0.019745680994347092,0.005531603255064791,5
+122,Backward transfer,backward_transfer,BWT,PepCL with Replay/DR (50% MS; Adaptive buffer),7,BA2,-0.01328318656614771,-0.019111638194853352,-0.007454734937442066,5
+123,Backward transfer,backward_transfer,BWT,PepCL with Replay/DR (50% MS; Adaptive buffer),8,Esc.2,-0.01080242936955224,-0.022114255965920857,0.0005093972268163782,5
+124,Backward transfer,backward_transfer,BWT,PepCL with Replay/DR (50% MS; Adaptive buffer),9,YD3,-0.013122672538669968,-0.02526180625146757,-0.000983538825872366,5
+125,Backward transfer,backward_transfer,BWT,PepCL with Replay/DR (50% MS; Adaptive buffer),10,Epi.3,-0.019457868504383392,-0.032284367370997984,-0.006631369637768803,5
+126,Backward transfer,backward_transfer,BWT,PepCL with Replay/DR (50% MS; Adaptive buffer),11,BA3,-0.013977802625069294,-0.028927081473811664,0.0009714762236730772,5
+127,Backward transfer,backward_transfer,BWT,PepCL with Replay/DR (50% MS; Adaptive buffer),12,Esc.3,-0.012913942938233714,-0.023733063037387626,-0.0020948228390798,5
+128,Backward transfer,backward_transfer,BWT,PepCL with Replay/DR (50% MS; Adaptive buffer),13,YD4,-0.01255270528863967,-0.01869421419483882,-0.006411196382440521,5
+129,Backward transfer,backward_transfer,BWT,PepCL with Replay/DR (50% MS; Adaptive buffer),14,Epi.4,-0.018080175910183918,-0.0275440229489244,-0.00861632887144344,5
+130,Backward transfer,backward_transfer,BWT,PepCL with Replay/DR (50% MS; Adaptive buffer),15,BA4,-0.016536688579684596,-0.02005899187446,-0.013014385284909193,5
+131,Backward transfer,backward_transfer,BWT,PepCL with Replay/DR (50% MS; Adaptive buffer),16,Esc.4,-0.01907454533276865,-0.026313985191566802,-0.0118351054739705,5
+132,Maximum forgetting,maximum_forgetting,Forgetting,PepCL with Replay/DR (Adaptive buffer),2,Epi.1,-0.0064059085390723355,-0.022099916083705068,0.009288099005560399,5
+133,Maximum forgetting,maximum_forgetting,Forgetting,PepCL with Replay/DR (Adaptive buffer),3,BA1,0.003631165982583667,-0.004450367960588017,0.011712699925755353,5
+134,Maximum forgetting,maximum_forgetting,Forgetting,PepCL with Replay/DR (Adaptive buffer),4,Esc.1,0.014454634582987047,0.007825371562672323,0.02108389760330177,5
+135,Maximum forgetting,maximum_forgetting,Forgetting,PepCL with Replay/DR (Adaptive buffer),5,YD2,0.029870634598175284,0.01160730806877425,0.048133961127576314,5
+136,Maximum forgetting,maximum_forgetting,Forgetting,PepCL with Replay/DR (Adaptive buffer),6,Epi.2,0.047264741432756795,0.03300782550576446,0.06152165735974913,5
+137,Maximum forgetting,maximum_forgetting,Forgetting,PepCL with Replay/DR (Adaptive buffer),7,BA2,0.05317297430530665,0.03229243590440308,0.07405351270621022,5
+138,Maximum forgetting,maximum_forgetting,Forgetting,PepCL with Replay/DR (Adaptive buffer),8,Esc.2,0.044948509283060156,0.02520885752604518,0.06468816104007513,5
+139,Maximum forgetting,maximum_forgetting,Forgetting,PepCL with Replay/DR (Adaptive buffer),9,YD3,0.061909239080144216,0.02117209034724641,0.10264638781304203,5
+140,Maximum forgetting,maximum_forgetting,Forgetting,PepCL with Replay/DR (Adaptive buffer),10,Epi.3,0.06482025292421134,0.04746617862556221,0.08217432722286047,5
+141,Maximum forgetting,maximum_forgetting,Forgetting,PepCL with Replay/DR (Adaptive buffer),11,BA3,0.07507729872721833,0.054602394737055894,0.09555220271738077,5
+142,Maximum forgetting,maximum_forgetting,Forgetting,PepCL with Replay/DR (Adaptive buffer),12,Esc.3,0.06359905637771306,0.04189491116019815,0.08530320159522796,5
+143,Maximum forgetting,maximum_forgetting,Forgetting,PepCL with Replay/DR (Adaptive buffer),13,YD4,0.07134820201195471,0.053870879288760554,0.08882552473514888,5
+144,Maximum forgetting,maximum_forgetting,Forgetting,PepCL with Replay/DR (Adaptive buffer),14,Epi.4,0.08540140915543143,0.061194684024691484,0.10960813428617137,5
+145,Maximum forgetting,maximum_forgetting,Forgetting,PepCL with Replay/DR (Adaptive buffer),15,BA4,0.07573103154683111,0.06033368087798249,0.09112838221567973,5
+146,Maximum forgetting,maximum_forgetting,Forgetting,PepCL with Replay/DR (Adaptive buffer),16,Esc.4,0.08106831619801713,0.05567174518520658,0.10646488721082768,5
+147,Maximum forgetting,maximum_forgetting,Forgetting,PepCL with Replay/DR (50% MS; Adaptive buffer),2,Epi.1,-0.0064059085390723355,-0.022099916083705068,0.009288099005560399,5
+148,Maximum forgetting,maximum_forgetting,Forgetting,PepCL with Replay/DR (50% MS; Adaptive buffer),3,BA1,0.018009056235103606,0.00770191891234007,0.02831619355786714,5
+149,Maximum forgetting,maximum_forgetting,Forgetting,PepCL with Replay/DR (50% MS; Adaptive buffer),4,Esc.1,0.016189828997833205,0.00392963796944127,0.02845002002622514,5
+150,Maximum forgetting,maximum_forgetting,Forgetting,PepCL with Replay/DR (50% MS; Adaptive buffer),5,YD2,0.03630968830268783,0.015378457302683526,0.057240919302692136,5
+151,Maximum forgetting,maximum_forgetting,Forgetting,PepCL with Replay/DR (50% MS; Adaptive buffer),6,Epi.2,0.04805687363360268,0.028928608638472523,0.06718513862873284,5
+152,Maximum forgetting,maximum_forgetting,Forgetting,PepCL with Replay/DR (50% MS; Adaptive buffer),7,BA2,0.04855651529163818,0.03508389243416704,0.06202913814910932,5
+153,Maximum forgetting,maximum_forgetting,Forgetting,PepCL with Replay/DR (50% MS; Adaptive buffer),8,Esc.2,0.04529462265190017,0.027637909954279703,0.06295133534952065,5
+154,Maximum forgetting,maximum_forgetting,Forgetting,PepCL with Replay/DR (50% MS; Adaptive buffer),9,YD3,0.07355276770996885,0.022281114919732913,0.12482442050020479,5
+155,Maximum forgetting,maximum_forgetting,Forgetting,PepCL with Replay/DR (50% MS; Adaptive buffer),10,Epi.3,0.06622279622632099,0.05272596516478564,0.07971962728785634,5
+156,Maximum forgetting,maximum_forgetting,Forgetting,PepCL with Replay/DR (50% MS; Adaptive buffer),11,BA3,0.06420104069779127,0.048933936307855815,0.07946814508772673,5
+157,Maximum forgetting,maximum_forgetting,Forgetting,PepCL with Replay/DR (50% MS; Adaptive buffer),12,Esc.3,0.06561367090584647,0.054207553688412076,0.07701978812328086,5
+158,Maximum forgetting,maximum_forgetting,Forgetting,PepCL with Replay/DR (50% MS; Adaptive buffer),13,YD4,0.10298521286330038,0.06288080601700181,0.14308961970959894,5
+159,Maximum forgetting,maximum_forgetting,Forgetting,PepCL with Replay/DR (50% MS; Adaptive buffer),14,Epi.4,0.08339005091752827,0.068984781102034,0.09779532073302254,5
+160,Maximum forgetting,maximum_forgetting,Forgetting,PepCL with Replay/DR (50% MS; Adaptive buffer),15,BA4,0.09049684106099146,0.057148276458043185,0.12384540566393973,5
+161,Maximum forgetting,maximum_forgetting,Forgetting,PepCL with Replay/DR (50% MS; Adaptive buffer),16,Esc.4,0.09625179353672556,0.07876104023236394,0.11374254684108717,5

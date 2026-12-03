@@ -37,6 +37,19 @@ For general use, the packaged versions of the model and PepCL framework should b
 
 The `Figures/` directory contains notebooks and scripts used to generate manuscript figures and supplementary figures. It also contains raw figure outputs and associated figure-level data where applicable.
 
+## Downloading and extracting the repository
+
+If downloading the repository as a ZIP archive from GitHub, extract the archive and rename the resulting top-level directory to `CLSBN26` before opening the analysis or figure-generation notebooks.
+
+For example:
+
+- `CLSBN26-main` → `CLSBN26`
+- `CLSBN26-v0.1.0` → `CLSBN26` (if the release uses this tag)
+
+If working from a private `PepCL_Manuscript` archive, similarly rename `PepCL_Manuscript-main` to `CLSBN26`.
+
+After renaming, place the separately downloaded `Data/` and `Model_Checkpoints/` directories inside `CLSBN26/`, as described below.
+
 ## Data and model checkpoints
 
 Two large directories are required for full manuscript reproduction but are not included directly in this GitHub repository:
@@ -79,4 +92,13 @@ The original analyses were developed in a Python/Conda environment with GPU-enab
 
 ## Citation
 
---
+```bibtex
+@article{Chati2026.07.20.733558,
+  author = {Chati, Prathamesh M. and Lashkari, Vishal D. and Salhotra, Ankit and Bruno, Peter M. and Ntranos, Vasilis},
+  title = {PepCL: A replay-based continual learning framework for updating peptide-MHC models},
+  journal = {bioRxiv},
+  year = {2026},
+  doi = {10.64898/2026.07.20.733558},
+  url = {https://doi.org/10.64898/2026.07.20.733558}
+}
+```

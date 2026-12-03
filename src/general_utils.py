@@ -4143,30 +4143,47 @@ def update_pval_matrix_fdr(pval_matrix, corrected_pvals, reference="mhcprime"):
     out.loc[reference, reference] = 1.0
     return out
 
+# def fdr_correct_3x3_pval_matrix(pval_matrix, method="fdr_bh", alpha=0.05):
+#     """
+#     Apply multiple-testing correction to the 3 unique pairwise p-values
+#     in a symmetric 3x3 p-value matrix, then return the same matrix format.
+#     """
+#     out = pval_matrix.copy()
+#     cols = out.columns.tolist()
+
+#     # Extract the 3 unique pairwise comparisons
+#     pairs = [(0, 1), (0, 2), (1, 2)]
+#     pvals = [out.iloc[i, j] for i, j in pairs]
+
+#     # Adjust together as one family
+#     pvals_adj = multipletests(pvals, method=method, alpha=alpha)[1]
+
+#     # Write adjusted values back symmetrically
+#     for (i, j), p_adj in zip(pairs, pvals_adj):
+#         out.iloc[i, j] = p_adj
+#         out.iloc[j, i] = p_adj
+
+#     # Keep diagonal at 1
+#     for i in range(3):
+#         out.iloc[i, i] = 1.0
+
+#     return out
+
 def fdr_correct_3x3_pval_matrix(pval_matrix, method="fdr_bh", alpha=0.05):
     """
-    Apply multiple-testing correction to the 3 unique pairwise p-values
-    in a symmetric 3x3 p-value matrix, then return the same matrix format.
+    Apply multiple-testing correction to all unique pairwise p-values
+    in a symmetric square p-value matrix.
     """
     out = pval_matrix.copy()
-    cols = out.columns.tolist()
-
-    # Extract the 3 unique pairwise comparisons
-    pairs = [(0, 1), (0, 2), (1, 2)]
+    n = len(out)
+    pairs = [(i, j) for i in range(n) for j in range(i+1, n)]
     pvals = [out.iloc[i, j] for i, j in pairs]
-
-    # Adjust together as one family
     pvals_adj = multipletests(pvals, method=method, alpha=alpha)[1]
-
-    # Write adjusted values back symmetrically
     for (i, j), p_adj in zip(pairs, pvals_adj):
         out.iloc[i, j] = p_adj
         out.iloc[j, i] = p_adj
-
-    # Keep diagonal at 1
-    for i in range(3):
+    for i in range(n):
         out.iloc[i, i] = 1.0
-
     return out
 
 from statsmodels.stats.multitest import multipletests
@@ -7153,10 +7170,169 @@ def average_models_by_prefix_with_ci(
 
     return averaged_df,interval_df
 
+def prepare_seeded_allele_raw_points(df,prefix_map,model_col="model_name",value_col="p8_enrich"):
+    parts=[]
+    for output_prefix,input_prefix in prefix_map.items():
+        matches=df[model_col].astype(str).str.extract(
+            rf"^{re.escape(input_prefix)}_seed_(\d+)_([abc]\d{{4}})$",flags=re.IGNORECASE
+        )
+        mask=matches[0].notna()
+        part=df.loc[mask,[model_col,value_col]].copy()
+        part[model_col]=output_prefix+"_"+matches.loc[mask,1].str.lower()
+        part["seed"]=matches.loc[mask,0].astype(int)
+        parts.append(part)
+    return pd.concat(parts,ignore_index=True)
+
 import re
 import numpy as np
 import pandas as pd
 from scipy.stats import t
+
+# def compute_seeded_net_adaptation_benefit(
+#     ms_df,
+#     assay_df,
+#     base_col,
+#     prefix_map,
+#     ci_level=0.95,
+#     min_replicates=2,
+#     verbose=True,
+# ):
+#     """
+#     Compute per-allele net adaptation benefit separately for every replicate,
+#     then summarize across replicates with a Student-t confidence interval.
+
+#     Net benefit within replicate:
+#         assay_gain = assay_score - assay_base
+#         ms_loss    = max(0, ms_base - ms_score)
+#         net_benefit = assay_gain - ms_loss
+
+#     Parameters
+#     ----------
+#     ms_df, assay_df : pd.DataFrame
+#         Per-allele AP dataframes. Rows are alleles and model columns contain
+#         replicate-specific scores.
+
+#     base_col : str
+#         Reference column, e.g. "mhcprime".
+
+#     prefix_map : dict
+#         Mapping from desired final output column name to exact model prefix
+#         before `_seed_N`.
+
+#         Example:
+#         {
+#             "ft_net_benefit":
+#                 "holec_ft_steps_300_lr_2eN4",
+#             "pepcl_net_benefit":
+#                 "holec_pepcl_r_dr_steps_200_lr_2eN4",
+#         }
+
+#     Returns
+#     -------
+#     mean_df : pd.DataFrame
+#         Per-allele mean net benefit across replicates.
+
+#     ci_df : pd.DataFrame
+#         Per-allele confidence interval endpoints with columns:
+#             <output_col>_ci_low
+#             <output_col>_ci_high
+#     """
+#     if not 0<ci_level<1:
+#         raise ValueError("ci_level must be in (0,1).")
+#     if min_replicates<2:
+#         raise ValueError("min_replicates must be >= 2.")
+#     if base_col not in ms_df.columns:
+#         raise ValueError(f"ms_df is missing base_col '{base_col}'.")
+#     if base_col not in assay_df.columns:
+#         raise ValueError(f"assay_df is missing base_col '{base_col}'.")
+
+#     common_alleles=ms_df.index.intersection(assay_df.index)
+#     if len(common_alleles)==0:
+#         raise ValueError("No overlapping allele indices between ms_df and assay_df.")
+
+#     ms_base=pd.to_numeric(ms_df.loc[common_alleles,base_col],errors="coerce")
+#     assay_base=pd.to_numeric(assay_df.loc[common_alleles,base_col],errors="coerce")
+
+#     mean_df=pd.DataFrame(index=common_alleles)
+#     ci_df=pd.DataFrame(index=common_alleles)
+
+#     for output_col,prefix in prefix_map.items():
+#         pattern=re.compile(rf"^{re.escape(prefix)}_seed_(\d+)$")
+
+#         matches=[]
+#         for col in ms_df.columns:
+#             m=pattern.match(str(col))
+#             if m is not None and col in assay_df.columns:
+#                 matches.append((int(m.group(1)),col))
+
+#         matches=sorted(matches,key=lambda x:x[0])
+
+#         if not matches:
+#             raise ValueError(
+#                 f"No shared MS/assay columns found for prefix '{prefix}'. "
+#                 "Expected columns ending in '_seed_N'."
+#             )
+
+#         seeds=[seed for seed,_ in matches]
+#         if len(seeds)!=len(set(seeds)):
+#             raise ValueError(
+#                 f"Prefix '{prefix}' matched duplicate replicate IDs: {seeds}"
+#             )
+
+#         replicate_values={}
+
+#         for seed,col in matches:
+#             ms_score=pd.to_numeric(
+#                 ms_df.loc[common_alleles,col],
+#                 errors="coerce"
+#             )
+
+#             assay_score=pd.to_numeric(
+#                 assay_df.loc[common_alleles,col],
+#                 errors="coerce"
+#             )
+
+#             assay_gain=assay_score-assay_base
+#             ms_loss=(ms_base-ms_score).clip(lower=0)
+
+#             replicate_values[seed]=assay_gain-ms_loss
+
+#         rep_df=pd.DataFrame(
+#             replicate_values,
+#             index=common_alleles
+#         )
+
+#         n=rep_df.notna().sum(axis=1)
+#         mean=rep_df.mean(axis=1)
+#         sd=rep_df.std(axis=1,ddof=1)
+#         se=sd/np.sqrt(n)
+
+#         crit=pd.Series(
+#             np.where(
+#                 n>=min_replicates,
+#                 t.ppf((1+ci_level)/2,n-1),
+#                 np.nan
+#             ),
+#             index=common_alleles
+#         )
+
+#         margin=crit*se
+
+#         mean_df[output_col]=mean
+#         ci_df[f"{output_col}_ci_low"]=mean-margin
+#         ci_df[f"{output_col}_ci_high"]=mean+margin
+
+#         if verbose:
+#             print(
+#                 f"{output_col}: prefix='{prefix}', "
+#                 f"replicates={seeds}, n={len(seeds)}"
+#             )
+
+#     mean_df.index.name=ms_df.index.name
+#     ci_df.index.name=ms_df.index.name
+
+#     return mean_df,ci_df
+
 
 def compute_seeded_net_adaptation_benefit(
     ms_df,
@@ -7189,14 +7365,6 @@ def compute_seeded_net_adaptation_benefit(
         Mapping from desired final output column name to exact model prefix
         before `_seed_N`.
 
-        Example:
-        {
-            "ft_net_benefit":
-                "holec_ft_steps_300_lr_2eN4",
-            "pepcl_net_benefit":
-                "holec_pepcl_r_dr_steps_200_lr_2eN4",
-        }
-
     Returns
     -------
     mean_df : pd.DataFrame
@@ -7206,36 +7374,41 @@ def compute_seeded_net_adaptation_benefit(
         Per-allele confidence interval endpoints with columns:
             <output_col>_ci_low
             <output_col>_ci_high
+
+    raw_df : pd.DataFrame
+        Long-format dataframe with columns:
+            allele, model, seed, value
     """
-    if not 0<ci_level<1:
+    if not 0 < ci_level < 1:
         raise ValueError("ci_level must be in (0,1).")
-    if min_replicates<2:
+    if min_replicates < 2:
         raise ValueError("min_replicates must be >= 2.")
     if base_col not in ms_df.columns:
         raise ValueError(f"ms_df is missing base_col '{base_col}'.")
     if base_col not in assay_df.columns:
         raise ValueError(f"assay_df is missing base_col '{base_col}'.")
 
-    common_alleles=ms_df.index.intersection(assay_df.index)
-    if len(common_alleles)==0:
+    common_alleles = ms_df.index.intersection(assay_df.index)
+    if len(common_alleles) == 0:
         raise ValueError("No overlapping allele indices between ms_df and assay_df.")
 
-    ms_base=pd.to_numeric(ms_df.loc[common_alleles,base_col],errors="coerce")
-    assay_base=pd.to_numeric(assay_df.loc[common_alleles,base_col],errors="coerce")
+    ms_base = pd.to_numeric(ms_df.loc[common_alleles, base_col], errors="coerce")
+    assay_base = pd.to_numeric(assay_df.loc[common_alleles, base_col], errors="coerce")
 
-    mean_df=pd.DataFrame(index=common_alleles)
-    ci_df=pd.DataFrame(index=common_alleles)
+    mean_df = pd.DataFrame(index=common_alleles)
+    ci_df = pd.DataFrame(index=common_alleles)
+    raw_rows = []
 
-    for output_col,prefix in prefix_map.items():
-        pattern=re.compile(rf"^{re.escape(prefix)}_seed_(\d+)$")
+    for output_col, prefix in prefix_map.items():
+        pattern = re.compile(rf"^{re.escape(prefix)}_seed_(\d+)$")
 
-        matches=[]
+        matches = []
         for col in ms_df.columns:
-            m=pattern.match(str(col))
+            m = pattern.match(str(col))
             if m is not None and col in assay_df.columns:
-                matches.append((int(m.group(1)),col))
+                matches.append((int(m.group(1)), col))
 
-        matches=sorted(matches,key=lambda x:x[0])
+        matches = sorted(matches, key=lambda x: x[0])
 
         if not matches:
             raise ValueError(
@@ -7243,54 +7416,47 @@ def compute_seeded_net_adaptation_benefit(
                 "Expected columns ending in '_seed_N'."
             )
 
-        seeds=[seed for seed,_ in matches]
-        if len(seeds)!=len(set(seeds)):
-            raise ValueError(
-                f"Prefix '{prefix}' matched duplicate replicate IDs: {seeds}"
-            )
+        seeds = [seed for seed, _ in matches]
+        if len(seeds) != len(set(seeds)):
+            raise ValueError(f"Prefix '{prefix}' matched duplicate replicate IDs: {seeds}")
 
-        replicate_values={}
+        replicate_values = {}
 
-        for seed,col in matches:
-            ms_score=pd.to_numeric(
-                ms_df.loc[common_alleles,col],
-                errors="coerce"
-            )
+        for seed, col in matches:
+            ms_score = pd.to_numeric(ms_df.loc[common_alleles, col], errors="coerce")
+            assay_score = pd.to_numeric(assay_df.loc[common_alleles, col], errors="coerce")
 
-            assay_score=pd.to_numeric(
-                assay_df.loc[common_alleles,col],
-                errors="coerce"
-            )
+            assay_gain = assay_score - assay_base
+            ms_loss = (ms_base - ms_score).clip(lower=0)
+            net_benefit = assay_gain - ms_loss
 
-            assay_gain=assay_score-assay_base
-            ms_loss=(ms_base-ms_score).clip(lower=0)
+            replicate_values[seed] = net_benefit
 
-            replicate_values[seed]=assay_gain-ms_loss
+            tmp = pd.DataFrame({
+                "allele": common_alleles,
+                "model": output_col,
+                "seed": seed,
+                "value": net_benefit.to_numpy(),
+            })
+            raw_rows.append(tmp)
 
-        rep_df=pd.DataFrame(
-            replicate_values,
+        rep_df = pd.DataFrame(replicate_values, index=common_alleles)
+
+        n = rep_df.notna().sum(axis=1)
+        mean = rep_df.mean(axis=1)
+        sd = rep_df.std(axis=1, ddof=1)
+        se = sd / np.sqrt(n)
+
+        crit = pd.Series(
+            np.where(n >= min_replicates, t.ppf((1 + ci_level) / 2, n - 1), np.nan),
             index=common_alleles
         )
 
-        n=rep_df.notna().sum(axis=1)
-        mean=rep_df.mean(axis=1)
-        sd=rep_df.std(axis=1,ddof=1)
-        se=sd/np.sqrt(n)
+        margin = crit * se
 
-        crit=pd.Series(
-            np.where(
-                n>=min_replicates,
-                t.ppf((1+ci_level)/2,n-1),
-                np.nan
-            ),
-            index=common_alleles
-        )
-
-        margin=crit*se
-
-        mean_df[output_col]=mean
-        ci_df[f"{output_col}_ci_low"]=mean-margin
-        ci_df[f"{output_col}_ci_high"]=mean+margin
+        mean_df[output_col] = mean
+        ci_df[f"{output_col}_ci_low"] = mean - margin
+        ci_df[f"{output_col}_ci_high"] = mean + margin
 
         if verbose:
             print(
@@ -7298,10 +7464,14 @@ def compute_seeded_net_adaptation_benefit(
                 f"replicates={seeds}, n={len(seeds)}"
             )
 
-    mean_df.index.name=ms_df.index.name
-    ci_df.index.name=ms_df.index.name
+    raw_df = pd.concat(raw_rows, ignore_index=True) if raw_rows else pd.DataFrame(
+        columns=["allele", "model", "seed", "value"]
+    )
 
-    return mean_df,ci_df
+    mean_df.index.name = ms_df.index.name
+    ci_df.index.name = ms_df.index.name
+
+    return mean_df, ci_df, raw_df
 
 import re
 import numpy as np
@@ -8656,6 +8826,8 @@ def thresholded_recovery_across_datasets(
         }
 
     return results
+
+import matplotlib
 
 def plot_thresholded_recovery_points_v2(
     results,
@@ -16404,3 +16576,200 @@ def plot_model_train_test_overlap_table_paired(
         plt.show()
 
     return fig,ax,tbl,display
+
+def plot_model_map_table_paired(full_ap_dict, cleaned_ap_dict, datasets, models, model_header="Model", decimals=3, missing_text="", fig_size=None, dpi=300, title="", title_fontsize=16, header_fontsize=11, body_fontsize=11, font_family="Nimbus Sans", table_bbox=(0.0,0.02,1.0,0.92), row_height_scale=1.45, col_widths=None, cell_pad=None, first_col_text_pad=0.03, top_linewidth=1.5, header_linewidth=0.8, bottom_linewidth=1.5, row_linewidth=0.5, row_line_alpha=.35, show_row_lines=True, line_color="black", independent_lines=True, bold_model_names=True, save_path=None, show_plot=True):
+    """
+    Plot a model x benchmark mAP table in paired form:
+
+        full_mAP (cleaned_mAP)
+
+    full_ap_dict / cleaned_ap_dict:
+        dataset key -> allele x model AP dataframe (alleles on rows, models on
+        columns). mAP = mean AP over alleles for each model column.
+
+    datasets:
+        ordered dict of dataset key -> display column header.
+
+    models:
+        ordered dict of model column name -> display row label. Row order follows
+        this dict. A model missing from a dataset's dataframe gets missing_text.
+
+    Illustrator-oriented details are preserved from the overlap table:
+    native cell borders/backgrounds removed, table rules drawn as independent
+    Line2D objects, Type 42 / editable fonts.
+
+    Returns
+    -------
+    fig, ax, tbl, display_df, map_df
+        display_df : the formatted strings shown in the table
+        map_df     : numeric full and cleaned mAP per model x dataset (source data)
+    """
+    import numpy as np
+    import pandas as pd
+    import matplotlib
+    import matplotlib.pyplot as plt
+    from matplotlib.font_manager import FontProperties
+    from matplotlib.lines import Line2D
+
+    if not isinstance(datasets,dict) or not datasets:
+        raise ValueError("datasets must be a non-empty dict of dataset key -> display label.")
+    if not isinstance(models,dict) or not models:
+        raise ValueError("models must be a non-empty dict of model column -> display label.")
+
+    missing_full=[k for k in datasets if k not in full_ap_dict]
+    missing_clean=[k for k in datasets if k not in cleaned_ap_dict]
+    if missing_full or missing_clean:
+        raise ValueError(f"Datasets missing from full_ap_dict: {missing_full}; from cleaned_ap_dict: {missing_clean}")
+
+    dataset_keys=list(datasets.keys())
+    model_cols=list(models.keys())
+    ncols=1+len(dataset_keys)
+
+    if col_widths is not None and len(col_widths)!=ncols:
+        raise ValueError(f"col_widths must have length {ncols}, got {len(col_widths)}.")
+
+    # --------------------------------------------------------------
+    # mAP = mean AP over alleles, per model, per dataset.
+    # --------------------------------------------------------------
+    def _map(ap_df,model):
+        if model not in ap_df.columns:
+            return np.nan
+        vals=pd.to_numeric(ap_df.reset_index(drop=True)[model],errors="coerce")
+        return float(vals.mean(skipna=True)) if vals.notna().any() else np.nan
+
+    records=[]
+    for model in model_cols:
+        for key in dataset_keys:
+            records.append({
+                "model":model,
+                "model_label":models[model],
+                "dataset":key,
+                "dataset_label":datasets[key],
+                "full_mAP":_map(full_ap_dict[key],model),
+                "cleaned_mAP":_map(cleaned_ap_dict[key],model),
+                "n_alleles_full":int(pd.to_numeric(full_ap_dict[key][model],errors="coerce").notna().sum()) if model in full_ap_dict[key].columns else 0,
+                "n_alleles_cleaned":int(pd.to_numeric(cleaned_ap_dict[key][model],errors="coerce").notna().sum()) if model in cleaned_ap_dict[key].columns else 0,
+            })
+    map_df=pd.DataFrame(records)
+
+    def _fmt(v):
+        return "" if pd.isna(v) else f"{float(v):.{decimals}f}"
+
+    # --------------------------------------------------------------
+    # Paired display strings.
+    # --------------------------------------------------------------
+    rows=[]
+    for model in model_cols:
+        row={model_header:models[model]}
+        sub=map_df[map_df["model"]==model].set_index("dataset")
+        for key in dataset_keys:
+            a=_fmt(sub.at[key,"full_mAP"])
+            b=_fmt(sub.at[key,"cleaned_mAP"])
+            if a=="" and b=="":
+                text=missing_text
+            elif b=="":
+                text=a
+            elif a=="":
+                text=f"({b})"
+            else:
+                text=f"{a} ({b})"
+            row[datasets[key]]=text
+        rows.append(row)
+
+    display=pd.DataFrame(rows,columns=[model_header]+[datasets[k] for k in dataset_keys])
+    final_labels=list(display.columns)
+
+    if fig_size is None:
+        fig_size=(max(10,1.8*ncols),max(3.0,.42*(len(display)+2)))
+
+    matplotlib.rcParams["pdf.fonttype"]=42
+    matplotlib.rcParams["ps.fonttype"]=42
+    matplotlib.rcParams["svg.fonttype"]="none"
+    matplotlib.rcParams["font.family"]="sans-serif"
+    matplotlib.rcParams["font.sans-serif"]=[font_family,"Nimbus Sans","Nimbus Sans L","DejaVu Sans"]
+
+    fp_body=FontProperties(family=font_family,size=body_fontsize)
+    fp_model=FontProperties(family=font_family,size=body_fontsize,weight="bold" if bold_model_names else "normal")
+    fp_header=FontProperties(family=font_family,size=header_fontsize,weight="bold")
+    fp_title=FontProperties(family=font_family,size=title_fontsize)
+
+    fig,ax=plt.subplots(figsize=fig_size,dpi=dpi)
+    ax.axis("off")
+
+    if title is not None:
+        ax.text(0.0,1.02,title,transform=ax.transAxes,ha="left",va="bottom",fontproperties=fp_title)
+
+    # Model names are drawn as separate text objects (as in the overlap table),
+    # so the table's model column is left blank.
+    table_display=display.copy()
+    table_display[model_header]=""
+
+    tbl=ax.table(cellText=table_display.values.tolist(),colLabels=final_labels,cellLoc="center",colLoc="center",colWidths=col_widths,bbox=table_bbox)
+    tbl.auto_set_font_size(False)
+    tbl.set_fontsize(body_fontsize)
+    tbl.scale(1.0,row_height_scale)
+
+    nrows=len(display)+1
+    model_idx=0
+
+    # Remove native borders/backgrounds.
+    for (r,c),cell in tbl.get_celld().items():
+        cell.visible_edges=""
+        cell.set_linewidth(0)
+        cell.set_facecolor("white")
+        cell.get_text().set_fontproperties(fp_body)
+        cell.get_text().set_ha("left" if c==model_idx else "center")
+        if cell_pad is not None:
+            cell.PAD=cell_pad
+
+    # Headers.
+    for c in range(ncols):
+        txt=tbl[(0,c)].get_text()
+        txt.set_fontproperties(fp_header)
+        txt.set_ha("left" if c==model_idx else "center")
+
+    fig.canvas.draw()
+
+    # ==============================================================
+    # Model labels as independent, vertically centered text objects
+    # ==============================================================
+    for i,label in enumerate(display[model_header].tolist()):
+        cell=tbl[(i+1,model_idx)]
+        x=cell.get_x()
+        width=cell.get_width()
+        y=cell.get_y()+cell.get_height()/2
+        ax.text(x+first_col_text_pad*width,y,str(label),transform=ax.transAxes,ha="left",va="center",fontproperties=fp_model,zorder=10)
+
+    # ==============================================================
+    # Independent table rules
+    # ==============================================================
+    left=tbl[(0,0)].get_x()
+    right=tbl[(0,ncols-1)].get_x()+tbl[(0,ncols-1)].get_width()
+    header_top=tbl[(0,0)].get_y()+tbl[(0,0)].get_height()
+    header_bottom=tbl[(0,0)].get_y()
+    bottom=tbl[(nrows-1,0)].get_y()
+
+    def _add_rule(y,linewidth,alpha=1.0):
+        if independent_lines:
+            line=Line2D([left,right],[y,y],transform=ax.transAxes,color=line_color,linewidth=linewidth,alpha=alpha,linestyle="-",solid_capstyle="butt",clip_on=False,zorder=5)
+            ax.add_line(line)
+            return line
+        return ax.hlines(y,left,right,transform=ax.transAxes,linewidth=linewidth,color=line_color,alpha=alpha,zorder=5)
+
+    _add_rule(header_top,top_linewidth)
+    _add_rule(header_bottom,header_linewidth)
+
+    if show_row_lines:
+        for r in range(1,nrows-1):
+            _add_rule(tbl[(r,0)].get_y(),row_linewidth,alpha=row_line_alpha)
+
+    _add_rule(bottom,bottom_linewidth)
+
+    if save_path is not None:
+        fig.savefig(f"{save_path}.pdf",dpi=dpi,bbox_inches="tight")
+        fig.savefig(f"{save_path}.png",dpi=dpi,bbox_inches="tight")
+
+    if show_plot:
+        plt.show()
+
+    return fig,ax,tbl,display,map_df
